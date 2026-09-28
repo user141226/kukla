@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kukla karşılaştırma</title>
+<style>
+:root { --bg:#fbfaf7; --fg:#1f1e1c; --muted:#6b6a65; --line:#d8d6cf; --truth:#8a8983; --apple:#d85a30; --ours:#1d9e75; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1c1c1a; --fg:#ecebe6; --muted:#a3a29c; --line:#3a3a37; --truth:#b4b2a9; } }
+body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system, system-ui, sans-serif; }
+.wrap { max-width:760px; margin:0 auto; }
+.row { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:10px 0; }
+button { font:inherit; padding:5px 12px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--fg); cursor:pointer; }
+button.on { border-color:var(--fg); }
+input[type=range] { flex:1; min-width:140px; }
+.key { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:14px; }
+.sw { width:18px; height:4px; border-radius:2px; display:inline-block; }
+canvas { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:12px; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; margin-top:10px; }
+.stat { border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+.stat b { display:block; font-size:22px; font-weight:500; }
+.stat span { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row" id="clips"></div>
+  <div class="row">
+    <label class="key"><input type="checkbox" id="showA" checked><span class="sw" style="background:var(--apple)"></span>Apple 3D</label>
+    <label class="key"><input type="checkbox" id="showL" checked><span class="sw" style="background:var(--ours)"></span>bizim kaldırıcı</label>
+    <span class="key"><span class="sw" style="background:var(--truth)"></span>gerçek (Mixamo)</span>
+  </div>
+  <canvas id="c" width="1360" height="760"></canvas>
+  <div class="row">
+    <button id="play">Durdur</button>
+    <span class="key">kare</span><input type="range" id="frame" min="0" max="0" step="1" value="0"><span id="fout" class="key"></span>
+  </div>
+  <div class="row"><span class="key">bakış açısı</span><input type="range" id="view" min="0" max="359" step="1" value="30"><span id="vout" class="key"></span></div>
+  <div class="stats">
+    <div class="stat"><span>Apple 3D, bu karede</span><b id="ea">–</b></div>
+    <div class="stat"><span>bizim kaldırıcı, bu karede</span><b id="el">–</b></div>
+    <div class="stat"><span>klip ortalaması (Apple / bizim)</span><b id="em">–</b></div>
+  </div>
+</div>
+<script>
+const DATA = __DATA__;
+const LABELS = __LABELS__;
+const BONES = [[0,1],[1,2],[3,4],[4,5],[6,7],[7,8],[9,10],[10,11],[0,3],[6,9]];
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let clip = Object.keys(DATA)[0], f = 0, playing = true;
+
+function pts(arr, t) { const o = t * 36, p = []; for (let j = 0; j < 12; j++) p.push([arr[o+3*j]/100, arr[o+3*j+1]/100, arr[o+3*j+2]/100]); return p; }
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+const mid = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2];
+function ang(u, v) { const d = u[0]*v[0]+u[1]*v[1]+u[2]*v[2], n = Math.hypot(...u)*Math.hypot(...v); if (!n) return 0; return Math.acos(Math.max(-1, Math.min(1, d/n))) * 180 / Math.PI; }
+function err(P, G) { let s = 0; for (const [a,b] of BONES) s += ang(sub(P[b],P[a]), sub(G[b],G[a])); return s / BONES.length; }
+function frames() { return DATA[clip].g.length / 36; }
+function clipMean(k) { let s = 0; const n = frames(); for (let t = 0; t < n; t++) s += err(pts(DATA[clip][k], t), pts(DATA[clip].g, t)); return s / n; }
+
+function draw() {
+  const W = cv.width, H = cv.height, th = document.getElementById('view').value * Math.PI / 180;
+  const sc = 380, ox = W/2, oy = H*0.42;
+  const pr = p => [ox + (p[0]*Math.cos(th) - p[1]*Math.sin(th)) * sc, oy - p[2] * sc];
+  cx.clearRect(0, 0, W, H);
+  cx.strokeStyle = css('--line'); cx.lineWidth = 2; cx.beginPath();
+  cx.moveTo(40, oy + 0.9*sc); cx.lineTo(W-40, oy + 0.9*sc); cx.stroke();
+  function fig(P, color, width) {
+    cx.strokeStyle = color; cx.fillStyle = color; cx.lineWidth = width; cx.lineCap = 'round';
+    const hip = mid(P[6], P[9]), sh = mid(P[0], P[3]);
+    const segs = BONES.map(([a,b]) => [P[a], P[b]]).concat([[hip, sh]]);
+    for (const [a,b] of segs) { const A = pr(a), B = pr(b); cx.beginPath(); cx.moveTo(...A); cx.lineTo(...B); cx.stroke(); }
+    const up = sub(sh, hip), n = Math.hypot(...up), head = [sh[0]+up[0]/n*0.22, sh[1]+up[1]/n*0.22, sh[2]+up[2]/n*0.22];
+    const Hd = pr(head); cx.beginPath(); cx.arc(Hd[0], Hd[1], 0.1*sc, 0, 2*Math.PI); cx.stroke();
+  }
+  const G = pts(DATA[clip].g, f), A = pts(DATA[clip].a, f), L = pts(DATA[clip].l, f);
+  fig(G, css('--truth'), 14);
+  if (document.getElementById('showA').checked) fig(A, css('--apple'), 6);
+  if (document.getElementById('showL').checked) fig(L, css('--ours'), 6);
+  document.getElementById('ea').textContent = Math.round(err(A, G)) + '°';
+  document.getElementById('el').textContent = Math.round(err(L, G)) + '°';
+  document.getElementById('fout').textContent = (f + 1) + ' / ' + frames();
+  document.getElementById('vout').textContent = document.getElementById('view').value + '°';
+  document.getElementById('frame').value = f;
+}
+function setClip(k) {
+  clip = k; f = 0;
+  document.getElementById('frame').max = frames() - 1;
+  document.getElementById('em').textContent = Math.round(clipMean('a')) + '° / ' + Math.round(clipMean('l')) + '°';
+  document.querySelectorAll('#clips button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  draw();
+}
+for (const k of Object.keys(DATA)) {
+  const b = document.createElement('button'); b.textContent = LABELS[k] || k; b.dataset.k = k;
+  b.onclick = () => setClip(k); document.getElementById('clips').appendChild(b);
+}
+document.getElementById('play').onclick = e => { playing = !playing; e.target.textContent = playing ? 'Durdur' : 'Oynat'; };
+document.getElementById('frame').oninput = e => { f = +e.target.value; draw(); };
+document.getElementById('view').oninput = draw;
+document.getElementById('showA').onchange = draw;
+document.getElementById('showL').onchange = draw;
+setInterval(() => { if (playing) { f = (f + 1) % frames(); draw(); } }, 1000 / 15);
+setClip(clip);
+</script>
+</body>
+</html>
