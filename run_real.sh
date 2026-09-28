@@ -1,0 +1,30 @@
+#!/bin/zsh
+# kukla — dış bir videoyu (ör. hareket aktarımı) ölç: kareler, Apple 2D/3D, kaldırıcı; gerçek, kaynak klibin
+# truth.json'undan zamana göre eşlenir ve kaydırma/esneme ızgarasında en iyi eşleşme seçilir (yaklaşık gerçek).
+#   ./run_real.sh <video.mp4> <gerçeğin kaynak klasörü> <çıktı klasörü>
+set -e
+cd "$(dirname "$0")"
+BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+BPY=/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13
+VID=$1; SRC=$2; OUT=$3
+rm -rf "$OUT"; mkdir -p "$OUT"
+FPS=$($BLENDER -b --factory-startup -P blender/video.py -- decode "$VID" "$OUT/frames" 2>&1 | grep "KUKLA video" | sed -E 's/.* ([0-9]+) fps.*/\1/')
+echo "kare hızı $FPS, $(ls $OUT/frames | wc -l | tr -d ' ') kare"
+vision/pose3d "$OUT/frames" "$OUT/vision.json"
+vision/pose2d "$OUT/frames" "$OUT/vision2d.json"
+best=""; bestv=999
+for st in 0.9 0.95 1.0 1.05 1.1; do
+  for off in -8 -6 -4 -2 0 2 4 6 8; do
+    $BPY blender/retime_truth.py "$SRC" "$OUT" $FPS --offset $off --stretch $st > /dev/null
+    v=$($BPY blender/compare.py "$OUT" 0 vision | sed -n 2p | awk '{print $5}' | tr -d '°')
+    $BPY blender/lift.py "$OUT" --ortho > /dev/null
+    l=$($BPY blender/compare.py "$OUT" 0 lift | sed -n 2p | awk '{print $5}' | tr -d '°')
+    m=$(echo "($v + $l) / 2" | bc -l)
+    if (( m < bestv )); then bestv=$m; best="$off $st"; fi
+  done
+done
+set -- ${=best}
+$BPY blender/retime_truth.py "$SRC" "$OUT" $FPS --offset $1 --stretch $2
+$BPY blender/compare.py "$OUT" 0 vision | sed -n 2,3p | sed 's/^/Apple 3D:  /'
+$BPY blender/lift.py "$OUT" --ortho > /dev/null
+$BPY blender/compare.py "$OUT" 0 lift | sed -n 2,3p | sed 's/^/kaldırıcı: /'
