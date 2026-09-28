@@ -27,6 +27,7 @@ vision/pose2d <kareler> <çıktı.json>                  # Apple 2D modeli
 <bpy> blender/compare.py work/<ad> [sigma] [vision|lift]     # kemik açısı hatası
 <bpy> blender/diag2d.py work/<ad>                     # hata görüntüde mi derinlikte mi
 <bpy> blender/calibrate.py c.json work/<ad> ...       # Apple 2D eklem tanımı ↔ Mixamo farkı
+<bpy> blender/triangulate.py work/tri_x work/<a> work/<b> [...]   # çok kamera: üçgenleme (kaynak 'tri')
 ```
 
 Kamera açısı: 0 önden, 90 karakterin sağından tam yandan.
@@ -57,5 +58,16 @@ açısı hatası (derece; 0 = birebir):
 - İlk kaldırıcımız (Taylor yöntemi + Apple 3D işaret ipucu + Viterbi) Apple 3D'yle aynı düzeyde: bazı koşularda iyi,
   bazılarında kötü. Perspektif, kök derinliği kestirimi zayıf olduğu için dik izdüşümden kötü.
 - Süzgeç (Gauss, σ 1,5 kare) ortalamayı 1–3° düşürüyor; hata titreme değil, sistematik.
+- **Çok kamera (üçgenleme, Apple 2D + bilinen kameralar):** aynı klip 2–3 açıdan. Sol/sağ karışmasını kameralar
+  arası çelişki ve süreklilik düzeltiyor.
+
+  | klip | 0°+90° | 0°+45° | 0°+45°+90° | tek kamera en iyisi |
+  |---|---|---|---|---|
+  | down | 7.9 / 5.3 | 8.0 / 5.1 | 5.7 / 4.3 | 13.5 / 9.7 |
+  | combo | 12.5 / 7.3 | 14.2 / 7.7 | 11.0 / 7.2 | 22.9 / 13.3 |
+  | side | 11.2 / 6.7 | 12.6 / 8.2 | 9.1 / 6.2 | 20.5 / 14.7 |
+
+  Medyan hata 2–3 kat düşüyor. Kameralar bilindiği için bu bir üst sınır; gerçek çekimde kamera kalibrasyonu ve
+  zaman eşlemesi gerekir. Kalan uç değerler (100°+) birkaç karede kolun iki kamerada birden yanlış görüldüğü an.
 - Çekince: sınama karakteri koyu zırhlı bir CG şövalye. Gerçekçi insan görüntüsünde (Higgsfield ya da telefon)
   sonuç farklı olabilir; henüz ölçülmedi.

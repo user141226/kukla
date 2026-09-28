@@ -1,0 +1,78 @@
+"""kukla — çok kamera: aynı hareketi birden çok açıdan gören Apple 2D noktalarından üçgenleme ile 3D.
+
+  <Blender python> blender/triangulate.py <çıktı klasörü> <klasör1> <klasör2> [<klasör3> ...]
+
+Klasörler aynı klibin farklı kamera açılarından çizimleridir (render_truth.py; kareler eşzamanlı). Kameralar
+truth.json'dan bilinir: bu, gerçek çekimdeki kamera ayarı (kalibrasyon) mükemmel olsaydı ulaşılacak üst sınırdır.
+Sol/sağ karışması: Apple 2D modeli arkadan ya da yandan görülen karede sol ve sağ kolu (bacağı) karıştırabilir.
+Kare başına her kamera için "etiketler doğru" ve "sol↔sağ ters" denenir; bütün kameralarda izdüşüm hatası en küçük
+olan birleşim seçilir (yanlış etiketli kamera ötekilerle çelişir). Bütün kameralar birden ters etiketlediğinde
+izdüşüm hatası iki seçeneği ayıramaz (ayna); o zaman önceki kareye yakın olan seçilir (süreklilik).
+Çıktı: <çıktı klasörü>/tri.json (compare.py biçimi; kaynak adı 'tri') + truth.json kopyası.
+"""
+import json, sys, shutil
+import numpy as np
+from pathlib import Path
+
+OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
+DIRS = [Path(d) for d in sys.argv[2:]]
+JOINTS = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow', 'rightWrist',
+          'leftHip', 'leftKnee', 'leftAnkle', 'rightHip', 'rightKnee', 'rightAnkle']
+
+views = []
+for d in DIRS:
+    t = json.load(open(d / 'truth.json'))
+    k = t['lens_mm'] / t['sensor_mm']
+    K = np.array([[k, 0, 0.5], [0, k, 0.5], [0, 0, 1]])
+    P = K @ np.diag([1, 1, -1]) @ np.linalg.inv(np.array(t['camera_world']))[:3, :]   # Blender kamerası -z'ye bakar
+    v2 = {f['file']: f for f in json.load(open(d / 'vision2d.json'))['frames']}
+    views.append((P, v2))
+truth = json.load(open(DIRS[0] / 'truth.json'))
+shutil.copy(DIRS[0] / 'truth.json', OUT / 'truth.json')
+
+def triangulate(obs):
+    A = []
+    for P, (u, v), w in obs:
+        A += [w * (u * P[2] - P[0]), w * (v * P[2] - P[1])]
+    X = np.linalg.svd(np.array(A))[2][-1]
+    return X[:3] / X[3]
+
+import itertools
+def mirror(j): return j.replace('left', 'right') if j.startswith('left') else j.replace('right', 'left')
+def reproj(P, X, uv):
+    q = P @ np.r_[X, 1]; return np.hypot(q[0] / q[2] - uv[0], q[1] / q[2] - uv[1])
+
+W_CONT = 0.02      # izdüşüm hatası (görüntü birimi) karşısında süreklilik (metre) ağırlığı
+W_FLIP = 0.002     # kamera başına etiket çevirme cezası (görüntü birimi, 960 px'te ~2 px)
+frames, used, swaps = [], [], 0
+last = {}
+for fr in truth['frames']:
+    seen = [v2.get(fr['file'], {}).get('joints', {}) for _, v2 in views]
+    best = None
+    for flips in itertools.product([False, True], repeat=len(views)):
+        J, err = {}, 0.0
+        for j in JOINTS:
+            obs = [(P, sj[mirror(j) if fl else j]['img'], sj[mirror(j) if fl else j]['conf'])
+                   for (P, _), sj, fl in zip(views, seen, flips) if (mirror(j) if fl else j) in sj]
+            if len(obs) >= 2:
+                J[j] = triangulate(obs); err += sum(reproj(P, J[j], uv) for P, uv, _ in obs) / len(obs)
+        err += W_FLIP * sum(flips)                           # Apple'ın etiketi varsayılan olarak doğru
+        if last:                                             # süreklilik: aynalı birleşim önceki kareden uzak düşer
+            err += W_CONT * sum(np.linalg.norm(J[j] - last[j]) for j in J if j in last)
+        if best is None or err < best[0]: best = (err, J, flips)
+    swaps += sum(best[2])
+    J = best[1]
+    for j in JOINTS:
+        used.append(j in J)
+        if j in J: last[j] = J[j]
+        elif j in last: J[j] = last[j]                     # iki kamera göremediyse önceki kareyi koru
+    if len(J) < len(JOINTS): continue
+    J['root'] = (J['leftHip'] + J['rightHip']) / 2
+    joints = {}
+    for j, x in J.items():
+        m = np.eye(4); m[:3, 3] = x; joints[j] = {'pos': m.T.flatten().tolist()}
+    frames.append({'file': fr['file'], 'cameraOrigin': np.eye(4).flatten().tolist(), 'joints': joints})
+json.dump({'frames': frames}, open(OUT / 'tri.json', 'w'))
+used = np.array(used)
+print(f"KUKLA tri: {len(frames)} kare, {len(DIRS)} kamera; sol/sağ düzeltilen kamera-kare {swaps}, "
+      f"iki kameranın göremediği eklem-kare {int((~used).sum())}")
