@@ -2,8 +2,9 @@
 
   <Blender python> blender/triangulate.py <çıktı klasörü> <klasör1> <klasör2> [<klasör3> ...]
 
-Klasörler aynı klibin farklı kamera açılarından çizimleridir (render_truth.py; kareler eşzamanlı). Kameralar
-truth.json'dan bilinir: bu, gerçek çekimdeki kamera ayarı (kalibrasyon) mükemmel olsaydı ulaşılacak üst sınırdır.
+Klasörler aynı hareketin farklı kamera açılarıdır: render_truth.py çizimleri (kamera truth.json'dan bilinir) ya da
+dış videolar (run_real.sh + fit_camera.py; kamera camera.json'dan). Kareler gerçeğin kare numarasıyla eşlenir
+(truth_frame). Kameralar bilindiği ya da gerçekten kestirildiği için bu bir üst sınırdır.
 Sol/sağ karışması: Apple 2D modeli arkadan ya da yandan görülen karede sol ve sağ kolu (bacağı) karıştırabilir.
 Kare başına her kamera için "etiketler doğru" ve "sol↔sağ ters" denenir; bütün kameralarda izdüşüm hatası en küçük
 olan birleşim seçilir (yanlış etiketli kamera ötekilerle çelişir). Bütün kameralar birden ters etiketlediğinde
@@ -22,10 +23,14 @@ JOINTS = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow
 views = []
 for d in DIRS:
     t = json.load(open(d / 'truth.json'))
-    k = t['lens_mm'] / t['sensor_mm']
-    K = np.array([[k, 0, 0.5], [0, k, 0.5], [0, 0, 1]])
-    P = K @ np.diag([1, 1, -1]) @ np.linalg.inv(np.array(t['camera_world']))[:3, :]   # Blender kamerası -z'ye bakar
-    v2 = {f['file']: f for f in json.load(open(d / 'vision2d.json'))['frames']}
+    if (d / 'camera.json').exists():
+        P = np.array(json.load(open(d / 'camera.json'))['P'])
+    else:
+        k = t['lens_mm'] / t['sensor_mm']
+        K = np.array([[k, 0, 0.5], [0, k, 0.5], [0, 0, 1]])
+        P = K @ np.diag([1, 1, -1]) @ np.linalg.inv(np.array(t['camera_world']))[:3, :]   # Blender kamerası -z'ye bakar
+    byfile = {f['file']: f for f in json.load(open(d / 'vision2d.json'))['frames']}
+    v2 = {fr.get('truth_frame', i): byfile.get(fr['file'], {}) for i, fr in enumerate(t['frames'])}
     views.append((P, v2))
 truth = json.load(open(DIRS[0] / 'truth.json'))
 shutil.copy(DIRS[0] / 'truth.json', OUT / 'truth.json')
@@ -46,8 +51,10 @@ W_CONT = 0.02      # izdüşüm hatası (görüntü birimi) karşısında sürek
 W_FLIP = 0.002     # kamera başına etiket çevirme cezası (görüntü birimi, 960 px'te ~2 px)
 frames, used, swaps = [], [], 0
 last = {}
-for fr in truth['frames']:
-    seen = [v2.get(fr['file'], {}).get('joints', {}) for _, v2 in views]
+for i, fr in enumerate(truth['frames']):
+    key = fr.get('truth_frame', i)
+    if not all(key in v2 for _, v2 in views): continue
+    seen = [v2[key].get('joints', {}) for _, v2 in views]
     best = None
     for flips in itertools.product([False, True], repeat=len(views)):
         J, err = {}, 0.0
