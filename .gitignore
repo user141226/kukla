@@ -1,0 +1,5 @@
+work/
+*.blend1
+.DS_Store
+vision/pose3d
+vision/pose2d

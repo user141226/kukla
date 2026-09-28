@@ -1,0 +1,61 @@
+# Kukla
+
+Videodan oyun animasyonu çıkaran hat. İlk müşterisi Duellum'un kılıç + hançer silahı.
+
+```
+video ──► göz (Apple Vision, 3D eklem noktaları) ──► kuklacı (Blender: kemik açıları, süzgeç, ayak kilidi,
+          Mixamo iskeleti) ──► Duellum'un klip hattı (silah ele, zamanlama oyuna)
+```
+
+Kaynak video Higgsfield'dan üretilmiş bir video da olabilir, telefonla çekilmiş gerçek bir insan da.
+
+## Aşamalar
+
+1. **Ölçüm (şimdi):** doğru cevabı bilinen bir Mixamo klibi Blender'da Duellum karakteriyle videoya çevrilir,
+   Vision'dan geçirilir, çıkan hareket orijinalle karşılaştırılır. Asıl ölçü kemik açısı hatası (derece).
+2. **Kuklacı:** eklem noktalarından Mixamo iskeletine kemik dönüşleri, zaman süzgeci, ayak kilidi.
+   Aynı ölçümle: aktarılan klip orijinale ne kadar yakın.
+3. **Gerçek kaynak:** ağır çekim Higgsfield videosu ya da telefon çekimi → hançer klibi → Duellum.
+
+## Kullanım
+
+```
+./run_test.sh <klip.fbx> <kamera açısı> work/<ad>     # çiz + Apple 3D + ölç (ham ve süzgeçli)
+vision/pose3d <kareler> <çıktı.json>                  # Apple 3D modeli
+vision/pose2d <kareler> <çıktı.json>                  # Apple 2D modeli
+<bpy> blender/lift.py work/<ad> [--ortho] [--calib c.json]   # kendi kaldırıcımız: 2D + kemik boyu → 3D
+<bpy> blender/compare.py work/<ad> [sigma] [vision|lift]     # kemik açısı hatası
+<bpy> blender/diag2d.py work/<ad>                     # hata görüntüde mi derinlikte mi
+<bpy> blender/calibrate.py c.json work/<ad> ...       # Apple 2D eklem tanımı ↔ Mixamo farkı
+```
+
+Kamera açısı: 0 önden, 90 karakterin sağından tam yandan.
+
+## Bulgular
+
+29 Eyl 2026, Duellum'un Paladin karakteri (koyu zırh), 3 Mixamo klibi × 3 kamera açısı. Ortalama / medyan kemik
+açısı hatası (derece; 0 = birebir):
+
+| koşu | Apple 3D | lift, dik | lift, persp. | lift, persp. + ayar |
+|---|---|---|---|---|
+| down 0° | 18.9 / 13.2 | 22.3 / 14.3 | 27.9 / 21.2 | 21.6 / 12.8 |
+| down 45° | 15.8 / 9.9 | 13.5 / 9.7 | 18.3 / 14.0 | 18.2 / 13.6 |
+| down 90° | 23.9 / 14.9 | 26.4 / 21.2 | 32.0 / 24.6 | 28.1 / 21.4 |
+| combo 0° | 26.9 / 17.3 | 22.9 / 13.3 | 26.9 / 17.0 | 24.4 / 15.4 |
+| combo 45° | 36.3 / 26.2 | 31.5 / 21.1 | 33.5 / 22.9 | 31.6 / 19.8 |
+| combo 90° | 33.3 / 23.3 | 33.9 / 22.6 | 36.1 / 23.8 | 32.1 / 20.8 |
+| side 0° | 20.5 / 14.7 | 24.9 / 16.3 | 26.9 / 19.2 | 25.4 / 17.1 |
+| side 45° | 23.8 / 16.0 | 23.4 / 15.8 | 24.4 / 16.0 | 27.1 / 18.5 |
+| side 90° | 28.9 / 20.8 | 34.1 / 22.4 | 35.5 / 23.7 | 30.3 / 20.5 |
+
+(down = Standing Melee Attack Downward, combo = Pack_SlashCombo, side = Attack_Side_Quick; ayar yalnız down'dan öğrenildi)
+
+- Bacaklar iyi (6–12°), kollar kötü (ortalama ~30°, arkadan görünen ya da gövdenin önünden geçen karelerde 100°+:
+  kol ters tarafa atlıyor).
+- Apple 2D modeli görüntüde eklemi iyi buluyor (down 60°: ortalama 14 px / 960; Apple 3D'nin kendi görüntü noktaları
+  42 px). Yani asıl sorun gözde değil, tek kameradan derinlik kestirmede.
+- İlk kaldırıcımız (Taylor yöntemi + Apple 3D işaret ipucu + Viterbi) Apple 3D'yle aynı düzeyde: bazı koşularda iyi,
+  bazılarında kötü. Perspektif, kök derinliği kestirimi zayıf olduğu için dik izdüşümden kötü.
+- Süzgeç (Gauss, σ 1,5 kare) ortalamayı 1–3° düşürüyor; hata titreme değil, sistematik.
+- Çekince: sınama karakteri koyu zırhlı bir CG şövalye. Gerçekçi insan görüntüsünde (Higgsfield ya da telefon)
+  sonuç farklı olabilir; henüz ölçülmedi.

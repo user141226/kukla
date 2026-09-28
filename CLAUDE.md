@@ -1,0 +1,20 @@
+# Kukla — CLAUDE.md
+
+Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellum: kılıç + hançer klipleri. Durum ve bulgular `README.md`'de.
+
+## Kapsam
+- Hedef dar: Duellum'un ihtiyacı olan klipler. Araç, işini ölçümle kanıtlarsa büyür (kullanıcı kararı, 29 Eyl 2026). Oyun yerine araç yapmaya kaymamak için yeni özellik ancak bir Duellum klibine hizmet ediyorsa girer.
+- Duellum dosyaları buradan salt okunur. Kukla'nın çıktısı Duellum'a ancak Duellum'un kendi hattından (`ArtSource/*_tools/build_*.py`) girer; oynanışı değiştiren her klip orada eski/yeni karşılaştırmasıyla telefonda sınanır.
+
+## Kurallar
+- Ölçmeden "oldu" deme. Her aşama `run_test.sh` / `blender/compare.py` sayısıyla raporlanır: kemik açısı hatası (derece) asıl ölçü, eklem konumu (cm) ve titreme yardımcı.
+- Lisans: yalnız ticari kullanıma açık bileşen. Apple Vision (sistemde), MediaPipe (Apache 2.0) uygun. SMPL tabanlı modeller (GVHMR, WHAM vb.) ticari kullanıma kapalı, kullanılmaz. Higgsfield'daki Meshy kütüphanesinin lisansı gri.
+- `work/` git dışı (kareler, json, rapor). Kod `vision/` (Swift, Apple Vision) ve `blender/` (Blender 5.2 başsız + Blender'ın numpy'lı python'u).
+- Blender başsız: `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P <script> -- ...`. numpy gerekiyorsa `/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13` (sistem python'unda numpy yok).
+
+## Bilinen tuzaklar
+- Vision'ın `position` konumları gövdeye sabitlenmiş gelir (kalça hep aynı yöne bakar). Gövdenin dönüşü kare başına `cameraOriginMatrix`'te: doğru konum = `cameraOrigin` dönüşü × `position`. `cameraRelativePosition` dönüş uygulamıyor, yalnız öteliyor; kullanma.
+- Mixamo klipleri gövdeyi döndürebilir (Standing Melee Attack Downward ~100°). Kamera açısı klip ortalamasına göre verilir, yine de bazı kareler arkadan görünür.
+
+## İletişim
+Türkçe. Kullanıcının game dev tecrübesi yok: yeni kavramı bir cümleyle açıkla. Önemli kararları seçenekli sor (artı/eksi ve bir "Önerilen").
