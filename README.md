@@ -80,3 +80,10 @@ açısı hatası (derece; 0 = birebir):
 
   Gerçekçi görüntü tek kamerayı kurtarmıyor: darboğaz görünüş değil, derinlik. (Aktarımın kendi sapması da
   hataya katılıyor; yine de iyileşme yok.) Yapay zekâ videosu yolu tek kamerada ~20–28° kalıyor.
+
+- **Yapay zekâyla ikinci açı (29 Eyl 2026):** gerçekçi adam videosu referans verilip "aynı hareket, kamera 90° sağda"
+  istendi. `fit_camera.py` tutarlılığı ölçer: tek bir kamera bütün kareleri açıklıyorsa video gerçek hareketin bir
+  görüntüsüdür (bizim çizimler 8 px / 960, Genjutsu videosu 10 px / 640).
+  - MiniMax H3 Max (7,5 kredi, saniyeler içinde): 7 px / 480 tutarlı ama kamera **aynı** (iki kamera arası açı 0°).
+    Model referansı kopyaladı, açı isteğini yok saydı; sona kendinden bir devam ekledi. Üçgenleme için işe yaramaz.
+  - Seedance 2.0 (4 kredi): 25+ dakikada bitmedi.
