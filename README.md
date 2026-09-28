@@ -69,5 +69,14 @@ açısı hatası (derece; 0 = birebir):
 
   Medyan hata 2–3 kat düşüyor. Kameralar bilindiği için bu bir üst sınır; gerçek çekimde kamera kalibrasyonu ve
   zaman eşlemesi gerekir. Kalan uç değerler (100°+) birkaç karede kolun iki kamerada birden yanlış görüldüğü an.
-- Çekince: sınama karakteri koyu zırhlı bir CG şövalye. Gerçekçi insan görüntüsünde (Higgsfield ya da telefon)
-  sonuç farklı olabilir; henüz ölçülmedi.
+- **Gerçekçi insan, tek kamera (29 Eyl 2026):** combo 0° çizimi Higgsfield Genjutsu (hareket aktarımı, 480p, 12 kredi)
+  ile keten tunikli gerçekçi bir adama giydirildi (görsel GPT Image 2.5, 0,25 kredi). Aktarım pozları kare kare
+  sadık kopyalıyor (zıplama, diz çökme); gerçek zamana göre eşlendi (24 fps, kaydırma 0, esneme 1). Sonuç:
+
+  | kaynak | Apple 3D | kaldırıcı (dik) |
+  |---|---|---|
+  | CG şövalye (mp4) | 26.4 / 17.3 | 22.4 / 13.3 |
+  | gerçekçi insan (Genjutsu) | 28.0 / 19.8 | 25.7 / 17.9 |
+
+  Gerçekçi görüntü tek kamerayı kurtarmıyor: darboğaz görünüş değil, derinlik. (Aktarımın kendi sapması da
+  hataya katılıyor; yine de iyileşme yok.) Yapay zekâ videosu yolu tek kamerada ~20–28° kalıyor.
