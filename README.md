@@ -86,4 +86,7 @@ açısı hatası (derece; 0 = birebir):
   görüntüsüdür (bizim çizimler 8 px / 960, Genjutsu videosu 10 px / 640).
   - MiniMax H3 Max (7,5 kredi, saniyeler içinde): 7 px / 480 tutarlı ama kamera **aynı** (iki kamera arası açı 0°).
     Model referansı kopyaladı, açı isteğini yok saydı; sona kendinden bir devam ekledi. Üçgenleme için işe yaramaz.
-  - Seedance 2.0 (4 kredi): 25+ dakikada bitmedi.
+  - Seedance 2.0 (4 kredi, ~1 saatte bitti): 9,8 px / 640 tutarlı ama kamera yine **aynı** (1°).
+  - İki model de referans videonun kamerasını kopyalıyor; "başka açıdan çek" isteğini uygulamıyor. Denenmemiş fikir:
+    yandan başlangıç görseli (görüntü referansı) + hareket için video referansı birlikte.
+  - Dreamina CLI (Seedance 2.5) denendi: hesap VIP olmadığı için tuval açılamadı (vip_membership_required).
