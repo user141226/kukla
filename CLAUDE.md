@@ -14,6 +14,10 @@ Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellu
 
 ## Bilinen tuzaklar
 - Vision'ın `position` konumları gövdeye sabitlenmiş gelir (kalça hep aynı yöne bakar). Gövdenin dönüşü kare başına `cameraOriginMatrix`'te: doğru konum = `cameraOrigin` dönüşü × `position`. `cameraRelativePosition` dönüş uygulamıyor, yalnız öteliyor; kullanma.
+- Paladin FBX'i kendi T-poz eylemiyle gelir; üstüne anahtar yazma, boş eylemle başla (puppet.py). Blender FBX'i geri
+  yüklerken klibi bir kare geç başlatır; kukla FBX'inin kemik eksenleri Paladin'inkinden farklıdır, eylemi Paladin'e
+  doğrudan takma (klip iskeletini COPY_TRANSFORMS ile kopyalat: render_compare.py).
+- Blender 5'te FBX'ten gelen eylem iskelet nesnesinin kendi dönüşümünü de anahtarlar; nesneyi taşımak için üst nesne kullan.
 - Mixamo klipleri gövdeyi döndürebilir (Standing Melee Attack Downward ~100°). Kamera açısı klip ortalamasına göre verilir, yine de bazı kareler arkadan görünür.
 
 ## İletişim

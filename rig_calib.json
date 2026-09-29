@@ -1,0 +1,60 @@
+{
+ "char": "Paladin_J_Nordstrom_TPose.fbx",
+ "clips": [
+  "Attack_Side_Heavy.fbx",
+  "Attack_Side_Quick.fbx",
+  "Attack_Top_Heavy.fbx",
+  "Attack_Top_Quick.fbx",
+  "Dodge_Back.fbx",
+  "Dodge_Forward_Mixamo.fbx",
+  "Dodge_Right_Mixamo.fbx",
+  "Dodge_Side.fbx",
+  "Hit_Body.fbx",
+  "Hit_High.fbx",
+  "Idle.fbx",
+  "Kick.fbx",
+  "Pack_Casting.fbx",
+  "Pack_Death.fbx",
+  "Pack_Death2.fbx",
+  "Pack_Impact.fbx",
+  "Pack_Impact2.fbx",
+  "Pack_Impact3.fbx",
+  "Pack_Slash.fbx",
+  "Parry.fbx",
+  "Stagger.fbx",
+  "Walk_B.fbx",
+  "Walk_F.fbx",
+  "Walk_L.fbx",
+  "Walk_R.fbx"
+ ],
+ "limbs": {
+  "LeftArm": {
+   "upper_deg": 92.16511114137039,
+   "lower_deg": 67.19726946720866,
+   "upper_spread_deg": 10.447202089769617,
+   "lower_spread_deg": 20.66599001163116,
+   "frames": 875
+  },
+  "RightArm": {
+   "upper_deg": -89.8502652995752,
+   "lower_deg": -75.34676202409003,
+   "upper_spread_deg": 9.068651317035837,
+   "lower_spread_deg": 19.45232879777756,
+   "frames": 850
+  },
+  "LeftLeg": {
+   "upper_deg": 176.67183254036982,
+   "lower_deg": -173.7714203887544,
+   "upper_spread_deg": 6.836254954970908,
+   "lower_spread_deg": 12.018258626388784,
+   "frames": 1047
+  },
+  "RightLeg": {
+   "upper_deg": -176.4098979579102,
+   "lower_deg": -178.18817614300747,
+   "upper_spread_deg": 6.740681021584663,
+   "lower_spread_deg": 12.298595166979817,
+   "frames": 1042
+  }
+ }
+}

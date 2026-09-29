@@ -15,8 +15,9 @@ Kaynak video Higgsfield'dan üretilmiş bir video da olabilir, telefonla çekilm
    Vision'dan geçirilir, çıkan hareket orijinalle karşılaştırılır. Asıl ölçü kemik açısı hatası (derece).
    Sonuç (30 Eyl 2026): tek kamera ~20–28°; iki açı (önden + saniye saniye prompt'la üretilmiş yandan video) +
    gerçeksiz kamera kestirimi ~15° / 11° (ortalama / medyan).
-2. **Kuklacı:** eklem noktalarından Mixamo iskeletine kemik dönüşleri, zaman süzgeci, ayak kilidi.
-   Aynı ölçümle: aktarılan klip orijinale ne kadar yakın.
+2. **Kuklacı** (`puppet.py`, 30 Eyl 2026 ilk sürüm): eklem noktalarından Mixamo iskeletine kemik dönüşleri, zaman
+   süzgeci, Duellum'un FBX ayarlarıyla klip. Aynı ölçümle: aktarılan klip orijinale ne kadar yakın. Açık: ayak kilidi,
+   baş, el ve ayak yönü (Apple 2D'de verisi yok).
 3. **Gerçek kaynak:** ağır çekim Higgsfield videosu ya da telefon çekimi → hançer klibi → Duellum.
 
 ## Kullanım
@@ -35,6 +36,19 @@ vision/pose2d <kareler> <çıktı.json>                  # Apple 2D modeli
 ```
 
 `selfcal.py` her klasörde `frames/`, `vision2d.json` ve `fps.txt` ister (Blender çizimleri 30 fps).
+
+Kuklacı (`<blender>` = `Blender -b --factory-startup -P`, karakter Duellum'un Paladin T-poz FBX'i):
+```
+<blender> blender/calibrate_rig.py -- --char <karakter.fbx> --out rig_calib.json <mocap klipleri...>   # bir kez
+<blender> blender/puppet.py -- --char <karakter.fbx> --points work/tri_x/tri.json --fps <video fps> \
+    --out work/puppet_x --sigma 1.5 --rig-calib rig_calib.json          # → kukla.fbx, kukla.json
+<bpy> blender/compare.py work/puppet_x 0 kukla                           # kemik yönü (gerçek varsa)
+<blender> blender/compare_rot.py -- --char <karakter.fbx> --a <asıl.fbx> --b work/puppet_x/kukla.fbx   # burulma dahil
+<blender> blender/render_compare.py -- --char <karakter.fbx> --a <asıl.fbx> --b work/puppet_x/kukla.fbx \
+    --out work/cmp --azim 30                                             # yan yana çizim (B mavimsi)
+```
+`rig_calib.json` Duellum'un 25 mocap klibinden ölçüldü (Guard_*, BlockHit_* IK'lı oldukları için ve test klibi
+Pack_SlashCombo hariç).
 
 Kamera açısı: 0 önden, 90 karakterin sağından tam yandan.
 
@@ -157,3 +171,30 @@ açısı hatası (derece; 0 = birebir):
   - Sonuç: daha çok yapay zekâ videosu tipik hatayı düşürmüyor. Darboğaz artık açı sayısı değil, videoların
     birbirine sadakati; ölçüm, önden videonun kendisinin Mixamo klibinden sapmasını da sayıyor.
     Dreamina toplam 956 kr (742 + 22 + 192).
+
+
+## Kuklacı (30 Eyl 2026)
+
+Nokta → kemik: kalça ve göğüs çerçevesi (kalça/omuz hattı + omurga), aradaki dönüş üç omurga kemiğine; kol ve bacakta
+kemik yönü eklemlerden, burulma bükülme düzleminden (dirsek/diz ekseni `rig_calib.json`'dan). El, baş, köprücük ve
+parmaklar üst kemiği izler; ayak yere paralel, dizin yönünde. Zemin yere basan ayak bileklerinden, yön ilk karenin
+kalçasından; ölçek bacak boyundan.
+
+| girdi | kemik yönü (compare.py) | burulma medyan: üst kol / ön kol / uyluk / baldır |
+|---|---|---|
+| gerçek eklemler (kuklacının kendi kaybı) | 0.9 / 1.0 | 7–17° / 10–11° / 4–11° / 6–11° |
+| gerçek eklemler, iskelet ayarsız | 0.9 / 1.0 | 9–18° / 23–36° / 6–8° / 5–12° |
+| YZ önden + sağ yan (öz-kalibrasyon), süzgeçsiz | 15.6 / 11.4 | |
+| YZ önden + sağ yan, süzgeç σ 1,5 | 14.7 / 11.5 | 14–21° / 9–16° / 8–12° / 14–16° |
+
+- Kuklacı kayıpsız: yön hatası üçgenlemeninkiyle aynı (15.5 / 11.2). İskelet ayarı ön kol burulmasını 23–36°'den
+  10–11°'e indirdi.
+- Verisi olmayan kemikler (gerçek eklemlerle bile): baş ~45°, el 26–43°, ayak ~40° (ayak hep yere paralel), kalça
+  kemiği yönü ~10° (leğen eğimi omurga çizgisinden alınıyor).
+- Göz: `work/real/kukla_compare_AF_30.mp4`, `_90.mp4` (sol asıl, sağ mavimsi kukla). Hareket sırası ve zamanlama
+  aynı; en belirgin fark çömelme (YZ videosu daha az iniyor).
+- Tuzaklar: Paladin FBX'i kendi T-poz eylemiyle gelir (anahtarları onun üstüne yazınca 2. karede dinlenme pozu
+  kalıyordu; kuklacı boş eylemle başlar). Blender FBX'i geri yüklerken klibi bir kare geç başlatır. Geri yüklenen
+  kukla FBX'inin kemik eksenleri Paladin'inkinden farklı: eylemi doğrudan Paladin'e takmak pozu bozar;
+  `render_compare.py` / `compare_rot.py` karakterin kemiklerine klip iskeletini kopyalatır. Unity'de henüz denenmedi
+  (Duellum'un balta klipleri aynı dışa aktarma ayarlarını kullanıyor).
