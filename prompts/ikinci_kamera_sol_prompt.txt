@@ -1,0 +1,14 @@
+CAMERA FOR THE ENTIRE VIDEO, FROM THE FIRST TO THE LAST FRAME: a static tripod camera standing at the man's LEFT side, 90 degrees away from the camera of the reference video. It is the camera of the start image {{node:node_1ecb0mx0v5}} and it never changes. We watch the man from his LEFT side for the whole video while he travels from the right third of the frame toward the left third of the frame.
+
+TIMELINE, every moment seen from this LEFT-SIDE camera:
+0.0-0.5 s, LEFT SIDE VIEW: the video starts exactly as {{node:node_1ecb0mx0v5}}: his left shoulder is closest to the camera, his body and face point toward the LEFT edge of the frame, fists up, on the right third of the frame. He winds up and raises his right arm high above his head.
+0.5-1.0 s, LEFT SIDE VIEW: he turns his chest toward THIS camera and steps into a low, wide lunge toward the middle of the frame, arms spread wide. Now we see his chest and face. (At this moment the reference video shows his right side instead.)
+1.0-1.5 s, LEFT SIDE VIEW: he holds the low wide stance facing this camera, arms spread, drifting toward the middle of the frame.
+1.5-2.0 s, LEFT SIDE VIEW: he turns toward the left edge of the frame with his left arm raised high, spins around (for a moment we see his back) and takes off into a high spinning jump in the middle-left of the frame.
+2.0-2.4 s, LEFT SIDE VIEW: at the top of the jump his right arm is high above his head; coming down he faces this camera for a moment and lands on the left half of the frame.
+2.4-3.1 s, LEFT SIDE VIEW: he drops into a low crouch and kneel on the left third of the frame; we see his left side and part of his back, his body points toward the left edge of the frame.
+3.1-4.0 s, LEFT SIDE VIEW: he rises from the kneel into a fighting stance on the left third of the frame, seen from his left side and slightly from behind, body and face toward the left edge of the frame. The last frame is a left side view.
+
+Take the timing and the body movements from the reference video {{node:node_yvfcv3en1j}}, but NOT its viewpoint. {{node:node_yvfcv3en1j}} is filmed from the front, this camera stands at his left: when the reference video shows his face, this video shows his left side and his back; when the reference video shows his right side, this video shows his chest and face. Never copy an image of the reference video, never switch, cut or morph to its angle at any moment of the video.
+
+Same man, same clothes, plain gray studio wall and floor, soft daylight, sharp focus. His full body is always in frame. No zoom, no pan, no cut, no text, no music.

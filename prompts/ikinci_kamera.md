@@ -34,3 +34,10 @@ v1 Seedance 2.5 (Dreamina): ilk kareden itibaren önden (1°).
 ## v3 — saniye saniye (30 Eyl 2026), Dreamina node_7r74ey7n5d — İŞE YARADI
 `prompts/ikinci_kamera_v3_prompt.txt`. Seedance 2.0 Fast 720p, 192 kr: açı 57°, üçgenleme 14,9° / 11,0°.
 Ders: kamera kuralını başa/sona yazmak yetmiyor; her zaman diliminde "SIDE VIEW" + o anın yandan görünüşü gerekiyor.
+
+## Sol yan — saniye saniye (30 Eyl 2026), Dreamina node_tzd37vc3r1
+Başlangıç karesi node_1ecb0mx0v5 (GPT Image 2.5, 22 kr; poz rehberi `work/real/side_pose_guide_left.png` =
+combo_am90 ilk karesi). Prompt `prompts/ikinci_kamera_sol_prompt.txt`: v3 kalıbı, her yarım saniyedeki görünüş
+`blender/facing.py` ile hesaplandı; önden ↔ sol çeviri kuralı eklendi ("önden videoda yüzü görünüyorsa burada sol
+yanı ve sırtı, sağ yanı görünüyorsa burada göğsü"). Seedance 2.0 Fast 720p, 192 kr: gerçekten soldan (84°), ama
+tutarlılık 47,6 px / 960. Üç açı (önden + sağ + sol) tipik hatayı düşürmedi (README).

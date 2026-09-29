@@ -136,3 +136,24 @@ açısı hatası (derece; 0 = birebir):
     belirleniyor. Kemik açısını etkilemedi.
   - Yol baştan sona gerçeksiz çalışıyor: YZ önden video + saniye saniye prompt'la YZ yan video → 15.5° / 11.2°
     (tek kamera 25.7–28.0° / 17.9–19.8°). Kalan hata çoğunlukla kollarda (ön kol medyan 16–17°).
+
+- **Üçüncü açı, sol yan (30 Eyl 2026):** aynı saniye saniye yöntemle sol yan prompt'u
+  (`prompts/ikinci_kamera_sol_prompt.txt`). Her yarım saniyedeki görünüş, sol kameradan hesaplandı (`facing.py`:
+  göğüs / profil / sırt, kadrajdaki yer, zıplama ve çömelme). GPT Image 2.5 sol başlangıç karesi (22 kr) +
+  Seedance 2.0 Fast 720p (192 kr). Video gerçekten soldan (öz-kalibrasyonla önden videoya 84°), ama gerçek hareketle
+  tutarlılığı zayıf: 47,6 px / 960 (sağ yan 24,7 px). Ayna görüntüsü değil (sol/sağ takasıyla 148 px).
+
+  | kameralar | öz-kalibrasyon | gerçekle kestirilen kameralar |
+  |---|---|---|
+  | önden + sağ | 15.5 / 11.2 | 14.9 / 11.0 |
+  | önden + sol | 15.8 / 12.3 | 66.2 / 62.6 (sol kamera gerçekle kestirilemiyor) |
+  | önden + sağ + sol | 15.0 / 12.3 | 14.0 / 10.8 |
+
+  - Üçüncü video uç değerleri düşürüyor (en kötü kare: sağ ön kol 78° → 64°, omuz hattı 111° → 59°; sol ön kol
+    ortalaması 28° → 23°) ama tipik hatayı düşürmüyor (medyan 11.2 → 12.3).
+  - Neden: üç yapay zekâ videosu birbirine tam uymuyor, her biri hareketi biraz farklı oynuyor. Üçü birlikte
+    kestirilince izdüşüm hatası çift başına 4–6 px'ten ~20 px / 960'a çıkıyor. Yeni açı aynı hareketi daha iyi
+    ölçmüyor, biraz farklı bir hareketi ortalamaya katıyor.
+  - Sonuç: daha çok yapay zekâ videosu tipik hatayı düşürmüyor. Darboğaz artık açı sayısı değil, videoların
+    birbirine sadakati; ölçüm, önden videonun kendisinin Mixamo klibinden sapmasını da sayıyor.
+    Dreamina toplam 956 kr (742 + 22 + 192).
