@@ -7,6 +7,9 @@ zıplama/çömelme (kök yüksekliği) ve başın üstüne kalkan bilek.
 Gerçeği kullanır: ölçüm testlerinde yan prompt'u doğru yazmak için. Gerçek kullanımda bu bilgi önden videodan
 kestirilmelidir (henüz yok).
 """
+import json, sys
+import numpy as np
+
 for d in sys.argv[1:]:
     t = json.load(open(d + '/truth.json')); Cw = np.array(t['camera_world']); C = Cw[:3, 3]; camx = Cw[:3, 0]
     k = t['lens_mm'] / t['sensor_mm']; P = np.array([[k, 0, .5], [0, k, .5], [0, 0, 1]]) @ np.diag([1, 1, -1]) @ np.linalg.inv(Cw)[:3]
