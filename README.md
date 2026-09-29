@@ -11,8 +11,10 @@ Kaynak video Higgsfield'dan üretilmiş bir video da olabilir, telefonla çekilm
 
 ## Aşamalar
 
-1. **Ölçüm (şimdi):** doğru cevabı bilinen bir Mixamo klibi Blender'da Duellum karakteriyle videoya çevrilir,
+1. **Ölçüm:** doğru cevabı bilinen bir Mixamo klibi Blender'da Duellum karakteriyle videoya çevrilir,
    Vision'dan geçirilir, çıkan hareket orijinalle karşılaştırılır. Asıl ölçü kemik açısı hatası (derece).
+   Sonuç (30 Eyl 2026): tek kamera ~20–28°; iki açı (önden + saniye saniye prompt'la üretilmiş yandan video) +
+   gerçeksiz kamera kestirimi ~15° / 11° (ortalama / medyan).
 2. **Kuklacı:** eklem noktalarından Mixamo iskeletine kemik dönüşleri, zaman süzgeci, ayak kilidi.
    Aynı ölçümle: aktarılan klip orijinale ne kadar yakın.
 3. **Gerçek kaynak:** ağır çekim Higgsfield videosu ya da telefon çekimi → hançer klibi → Duellum.
@@ -28,7 +30,11 @@ vision/pose2d <kareler> <çıktı.json>                  # Apple 2D modeli
 <bpy> blender/diag2d.py work/<ad>                     # hata görüntüde mi derinlikte mi
 <bpy> blender/calibrate.py c.json work/<ad> ...       # Apple 2D eklem tanımı ↔ Mixamo farkı
 <bpy> blender/triangulate.py work/tri_x work/<a> work/<b> [...]   # çok kamera: üçgenleme (kaynak 'tri')
+<bpy> blender/selfcal.py work/tri_x work/<a> work/<b>             # öz-kalibrasyon: zaman eşlemesi + iki kamera, gerçeksiz
+<bpy> blender/triangulate.py work/tri_x work/<a> work/<b> --cams work/tri_x/selfcal.json
 ```
+
+`selfcal.py` her klasörde `frames/`, `vision2d.json` ve `fps.txt` ister (Blender çizimleri 30 fps).
 
 Kamera açısı: 0 önden, 90 karakterin sağından tam yandan.
 
@@ -105,3 +111,28 @@ açısı hatası (derece; 0 = birebir):
     Önden (Genjutsu) + v3 yan video üçgenleme: **14,9° / 11,0°** (tek kamera 25,7–28,0° / 17,9–19,8°): hata ~yarıya
     iniyor. Kameralar gerçekten kestirildiği için üst sınır; sıradaki iş gerçeksiz kamera kestirimi (öz-kalibrasyon).
     Dreamina toplam 742 kr (22 + 336 + 192 + 192).
+
+- **Öz-kalibrasyon (30 Eyl 2026, `selfcal.py`):** zaman eşlemesi ve iki kamera gerçeği kullanmadan, yalnız iki
+  videonun Apple 2D noktalarından. Zaman: t_B = a·t_A + b ızgarası, epipolar hatanın en küçük olduğu eşleme.
+  Kamera: optik merkez görüntü ortası varsayılır; odak ızgarası + kemik boyu tutarlılığı (kareler boyunca sabit,
+  sol = sağ) + izdüşüm hatası birlikte en küçüklenir (Nelder–Mead). Bir çift ~1 dk.
+
+  | çift | zaman a, b (gerçek) | kamera açısı (gerçek) | odak (gerçek 1,39) | öz-kalibrasyon | bilinen kameralar |
+  |---|---|---|---|---|---|
+  | combo 0°+45° | 1,000, 0,000 s (1, 0) | 48° (45°) | 1,32 / 1,21 | 14.9 / 8.2 | 14.2 / 7.7 |
+  | combo 0°+90° | 1,005, −0,008 s | 87° (90°) | 1,42 / 1,17 | 12.3 / 7.2 | 12.5 / 7.3 |
+  | down 0°+45° | 1,005, −0,008 s | 46° (45°) | 1,42 / 1,17 | 8.1 / 5.3 | 8.0 / 5.1 |
+  | down 0°+90° | 1,020, −0,017 s | 84° (90°) | 1,23 / 1,43 | 8.2 / 5.4 | 7.9 / 5.3 |
+  | side 0°+45° | 0,970, +0,017 s | 52° (45°) | 1,13 / 1,65 | 13.5 / 9.3 | 12.6 / 8.2 |
+  | side 0°+90° | 0,995, 0,000 s | 91° (90°) | 1,68 / 1,32 | 11.3 / 6.9 | 11.2 / 6.7 |
+  | YZ önden + v3 yan | 0,975, +0,108 s (gerçekle 0,952, +0,095) | 63° (gerçekle 55°) | 1,09 / 4,34 | 15.5 / 11.2 | 14.9 / 11.0 |
+
+  - Gerçeksiz kameralar bilinen kameralar kadar iyi: fark 0–1°. Açı 1–7° sapıyor, odak ±%20; kemik açısı bundan
+    pek etkilenmiyor.
+  - Klasik odak ölçütü (temel matristen çıkan E'nin iki tekil değerinin eşitliği) burada çözümsüz: iki kamera aynı
+    yükseklikten aynı noktaya bakınca odaklar yalnız epipolar geometriden bulunamaz (bilinen dejenere durum).
+    Boşluğu kemik boyu tutarlılığı dolduruyor: yanlış odak gövdeyi çarpıtır, hareket ettikçe kemikler uzar kısalır.
+  - YZ yan videonun odağı 4,34 çıktı (çok dar görüş); YZ videosu tam bir iğne deliği kamera değil ve odak zayıf
+    belirleniyor. Kemik açısını etkilemedi.
+  - Yol baştan sona gerçeksiz çalışıyor: YZ önden video + saniye saniye prompt'la YZ yan video → 15.5° / 11.2°
+    (tek kamera 25.7–28.0° / 17.9–19.8°). Kalan hata çoğunlukla kollarda (ön kol medyan 16–17°).

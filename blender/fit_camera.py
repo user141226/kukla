@@ -5,7 +5,8 @@
 Video gerçek hareketin bir kamera görüntüsüyse, TEK bir kamera (3×4 izdüşüm, DLT) bütün kareleri küçük hatayla
 açıklar. Yapay zekâ hareketi yeniden hayal ettiyse hiçbir tek kamera tutmaz ve izdüşüm hatası büyür.
 Çıktı: <klasör>/camera.json {P, medyan_px, ort_px, iç_oran}. triangulate.py bu P'yi kullanabilir.
-Gerçeği kullandığı için üst sınırdır; gerçek kullanımda kamera iki görüntüden ve kemik boylarından kestirilir.
+Gerçeği kullandığı için üst sınırdır; gerçek kullanımda kamera iki görüntüden ve kemik boylarından kestirilir
+(selfcal.py).
 """
 import json, sys
 import numpy as np

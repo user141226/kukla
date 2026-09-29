@@ -5,6 +5,8 @@
 Klasörler aynı hareketin farklı kamera açılarıdır: render_truth.py çizimleri (kamera truth.json'dan bilinir) ya da
 dış videolar (run_real.sh + fit_camera.py; kamera camera.json'dan). Kareler gerçeğin kare numarasıyla eşlenir
 (truth_frame). Kameralar bilindiği ya da gerçekten kestirildiği için bu bir üst sınırdır.
+  ... --cams <selfcal.json>: kameralar ve kare eşlemesi selfcal.py'nin gerçeksiz kestiriminden gelir (gerçek yalnız
+  ölçüm için truth.json olarak kopyalanır).
 Sol/sağ karışması: Apple 2D modeli arkadan ya da yandan görülen karede sol ve sağ kolu (bacağı) karıştırabilir.
 Kare başına her kamera için "etiketler doğru" ve "sol↔sağ ters" denenir; bütün kameralarda izdüşüm hatası en küçük
 olan birleşim seçilir (yanlış etiketli kamera ötekilerle çelişir). Bütün kameralar birden ters etiketlediğinde
@@ -15,25 +17,35 @@ import json, sys, shutil
 import numpy as np
 from pathlib import Path
 
-OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
-DIRS = [Path(d) for d in sys.argv[2:]]
+ARGS = sys.argv[1:]
+CAMS = None
+if '--cams' in ARGS:
+    i = ARGS.index('--cams'); CAMS = json.load(open(ARGS[i + 1])); del ARGS[i:i + 2]
+OUT = Path(ARGS[0]); OUT.mkdir(parents=True, exist_ok=True)
+DIRS = [Path(d) for d in ARGS[1:]]
 JOINTS = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow', 'rightWrist',
           'leftHip', 'leftKnee', 'leftAnkle', 'rightHip', 'rightKnee', 'rightAnkle']
 
 views = []
 for d in DIRS:
-    t = json.load(open(d / 'truth.json'))
-    if (d / 'camera.json').exists():
-        P = np.array(json.load(open(d / 'camera.json'))['P'])
-    else:
-        k = t['lens_mm'] / t['sensor_mm']
-        K = np.array([[k, 0, 0.5], [0, k, 0.5], [0, 0, 1]])
-        P = K @ np.diag([1, 1, -1]) @ np.linalg.inv(np.array(t['camera_world']))[:3, :]   # Blender kamerası -z'ye bakar
     byfile = {f['file']: f for f in json.load(open(d / 'vision2d.json'))['frames']}
-    v2 = {fr.get('truth_frame', i): byfile.get(fr['file'], {}) for i, fr in enumerate(t['frames'])}
+    if CAMS:
+        c = next(v for v in CAMS['views'] if Path(v['dir']).resolve() == d.resolve())
+        P, keys = np.array(c['P']), c['keys']
+        v2 = {k: byfile.get(f, {}) for f, k in keys.items()}
+    else:
+        t = json.load(open(d / 'truth.json'))
+        if (d / 'camera.json').exists():
+            P = np.array(json.load(open(d / 'camera.json'))['P'])
+        else:
+            k = t['lens_mm'] / t['sensor_mm']
+            K = np.array([[k, 0, 0.5], [0, k, 0.5], [0, 0, 1]])
+            P = K @ np.diag([1, 1, -1]) @ np.linalg.inv(np.array(t['camera_world']))[:3, :]   # Blender kamerası -z'ye bakar
+        keys = {fr['file']: fr.get('truth_frame', i) for i, fr in enumerate(t['frames'])}
+        v2 = {k: byfile.get(f, {}) for f, k in keys.items()}
     views.append((P, v2))
-truth = json.load(open(DIRS[0] / 'truth.json'))
-shutil.copy(DIRS[0] / 'truth.json', OUT / 'truth.json')
+    if d == DIRS[0]: order = sorted((k, f) for f, k in keys.items())   # çıktı kareleri: ilk kameranın kareleri
+if (DIRS[0] / 'truth.json').exists(): shutil.copy(DIRS[0] / 'truth.json', OUT / 'truth.json')   # yalnız ölçüm için
 
 def triangulate(obs):
     A = []
@@ -51,8 +63,7 @@ W_CONT = 0.02      # izdüşüm hatası (görüntü birimi) karşısında sürek
 W_FLIP = 0.002     # kamera başına etiket çevirme cezası (görüntü birimi, 960 px'te ~2 px)
 frames, used, swaps = [], [], 0
 last = {}
-for i, fr in enumerate(truth['frames']):
-    key = fr.get('truth_frame', i)
+for key, file in order:
     if not all(key in v2 for _, v2 in views): continue
     seen = [v2[key].get('joints', {}) for _, v2 in views]
     best = None
@@ -78,7 +89,7 @@ for i, fr in enumerate(truth['frames']):
     joints = {}
     for j, x in J.items():
         m = np.eye(4); m[:3, 3] = x; joints[j] = {'pos': m.T.flatten().tolist()}
-    frames.append({'file': fr['file'], 'cameraOrigin': np.eye(4).flatten().tolist(), 'joints': joints})
+    frames.append({'file': file, 'cameraOrigin': np.eye(4).flatten().tolist(), 'joints': joints})
 json.dump({'frames': frames}, open(OUT / 'tri.json', 'w'))
 used = np.array(used)
 print(f"KUKLA tri: {len(frames)} kare, {len(DIRS)} kamera; sol/sağ düzeltilen kamera-kare {swaps}, "
