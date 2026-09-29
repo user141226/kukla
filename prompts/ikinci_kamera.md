@@ -30,3 +30,7 @@ LOOK: Same man, same clothes, same plain gray studio and floor, soft even daylig
 ## v2 — sert prompt (30 Eyl 2026), Dreamina node_dtj0j91gjb
 `work/real/video_prompt_v2.txt`. Seedance 2.0 Fast: ilk kare yandan, ~0,3 s sonra önden (4°). İşe yaramadı.
 v1 Seedance 2.5 (Dreamina): ilk kareden itibaren önden (1°).
+
+## v3 — saniye saniye (30 Eyl 2026), Dreamina node_7r74ey7n5d — İŞE YARADI
+`prompts/ikinci_kamera_v3_prompt.txt`. Seedance 2.0 Fast 720p, 192 kr: açı 57°, üçgenleme 14,9° / 11,0°.
+Ders: kamera kuralını başa/sona yazmak yetmiyor; her zaman diliminde "SIDE VIEW" + o anın yandan görünüşü gerekiyor.

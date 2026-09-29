@@ -98,5 +98,10 @@ açısı hatası (derece; 0 = birebir):
     örnekleri) + Seedance 2.0 Fast 720p (192 kr): ilk kare yandan (başlangıç karesi bu sefer tuttu) ama ~0,3 s içinde
     adamı kameraya döndürüp referansın önden görüntüsüne geçiyor. Açı 4°, tutarlılık 23 px / 960 (karışık görüntü).
   - Sonuç: dört model (MiniMax H3 Max, Seedance 2.0 / 2.0 Fast / 2.5) referans videonun kamerasına kilitleniyor;
-    prompt ve başlangıç karesi bunu kırmıyor. Yapay zekâyla ikinci açı bugünkü modellerle yok. Dreamina harcaması
-    550 kr (22 + 336 + 192).
+    prompt ve başlangıç karesi bunu kırmıyor (v1, v2).
+  - **v3, saniye saniye prompt** (`prompts/ikinci_kamera_v3_prompt.txt`; her yarım saniyede "SIDE VIEW" + o anda
+    yandan ne göründüğü, kadrajdaki yol, son kare kuralı) + Seedance 2.0 Fast 720p (192 kr): **ilk kez farklı açı,
+    57°**. Tutarlılık 24,7 px / 960 (model pozları yanda serbest yorumluyor). Eşleme kaydırma −3, esneme 1,05.
+    Önden (Genjutsu) + v3 yan video üçgenleme: **14,9° / 11,0°** (tek kamera 25,7–28,0° / 17,9–19,8°): hata ~yarıya
+    iniyor. Kameralar gerçekten kestirildiği için üst sınır; sıradaki iş gerçeksiz kamera kestirimi (öz-kalibrasyon).
+    Dreamina toplam 742 kr (22 + 336 + 192 + 192).
