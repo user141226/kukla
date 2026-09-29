@@ -1,0 +1,11 @@
+THIS VIDEO IS A DIFFERENT CAMERA ANGLE. THE MOST IMPORTANT RULE: THE CAMERA STANDS 90 DEGREES TO THE MAN'S RIGHT SIDE, NOT IN FRONT OF HIM.
+
+{{node:node_yvfcv3en1j}} shows the man from the FRONT. Your video must show the SAME performance from his RIGHT SIDE, exactly like a second camera on a tripod placed at his right side during the same take. The man must NOT face the camera. The first frame is {{node:node_e7ven2k9d7}}: a pure side profile, his nose points to the right edge of the frame, only one side of his face is visible, his right shoulder is nearest to the camera. Every frame of your video must look like a side view in the style of {{node:node_e7ven2k9d7}}.
+
+DO NOT reproduce the viewpoint, framing or composition of {{node:node_yvfcv3en1j}}. If any frame of your video looks like a frame of {{node:node_yvfcv3en1j}}, the video is WRONG.
+
+Take ONLY the motion from {{node:node_yvfcv3en1j}}: the same steps, turn, jump, kick, arm swings and final kneel, with exactly the same timing. Translate the motion to the side camera: a step toward the front camera in {{node:node_yvfcv3en1j}} appears in your video as a step toward the right edge of the frame; when he faces the front camera in {{node:node_yvfcv3en1j}}, your video shows his side; when he turns in {{node:node_yvfcv3en1j}}, he turns by the same amount in your video, seen from the side.
+
+The camera is locked: no pan, no orbit, no zoom, no cut. His full body stays in frame the whole time, including the jump and the kneel. Same man, same clothes, plain gray studio and floor, soft daylight, sharp focus, no music, no text.
+
+REPEAT: SIDE VIEW, 90 DEGREES FROM THE CAMERA OF THE REFERENCE VIDEO. NEVER THE FRONT VIEW.

@@ -26,3 +26,7 @@ LOOK: Same man, same clothes, same plain gray studio and floor, soft even daylig
 ```
 
 Ölçüm: `./run_view.sh <video> work/combo_a0 work/view_X`, sonra kamera açısı (view_A'ya göre ~90° olmalı) ve medyan izdüşüm hatası (~10 px / 640).
+
+## v2 — sert prompt (30 Eyl 2026), Dreamina node_dtj0j91gjb
+`work/real/video_prompt_v2.txt`. Seedance 2.0 Fast: ilk kare yandan, ~0,3 s sonra önden (4°). İşe yaramadı.
+v1 Seedance 2.5 (Dreamina): ilk kareden itibaren önden (1°).

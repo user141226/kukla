@@ -94,3 +94,9 @@ açısı hatası (derece; 0 = birebir):
     Seedance 2.5 m2v 480p (336 kr), başlangıç karesi + hareket videosu + prompt: 8,8 px / 640 tutarlı ama kamera yine
     **aynı** (1°); ilk kare bile önden. m2v'de görsel "ilk kare" değil referans; model videonun kamerasını izliyor.
     Prompt'u `prompts/ikinci_kamera.md` v1.
+  - Sert prompt (v2: kamera kuralı başta/sonda büyük harfle, "referansa benzeyen kare yanlıştır", açı çevirisi
+    örnekleri) + Seedance 2.0 Fast 720p (192 kr): ilk kare yandan (başlangıç karesi bu sefer tuttu) ama ~0,3 s içinde
+    adamı kameraya döndürüp referansın önden görüntüsüne geçiyor. Açı 4°, tutarlılık 23 px / 960 (karışık görüntü).
+  - Sonuç: dört model (MiniMax H3 Max, Seedance 2.0 / 2.0 Fast / 2.5) referans videonun kamerasına kilitleniyor;
+    prompt ve başlangıç karesi bunu kırmıyor. Yapay zekâyla ikinci açı bugünkü modellerle yok. Dreamina harcaması
+    550 kr (22 + 336 + 192).
