@@ -90,3 +90,7 @@ açısı hatası (derece; 0 = birebir):
   - İki model de referans videonun kamerasını kopyalıyor; "başka açıdan çek" isteğini uygulamıyor. Denenmemiş fikir:
     yandan başlangıç görseli (görüntü referansı) + hareket için video referansı birlikte.
   - Dreamina CLI (Seedance 2.5) denendi: hesap VIP olmadığı için tuval açılamadı (vip_membership_required).
+  - 30 Eyl, Dreamina aboneliğiyle: GPT Image 2.5 yan başlangıç karesi (22 kr) doğru çıktı (yandan profil, doğru poz).
+    Seedance 2.5 m2v 480p (336 kr), başlangıç karesi + hareket videosu + prompt: 8,8 px / 640 tutarlı ama kamera yine
+    **aynı** (1°); ilk kare bile önden. m2v'de görsel "ilk kare" değil referans; model videonun kamerasını izliyor.
+    Prompt'u `prompts/ikinci_kamera.md` v1.
