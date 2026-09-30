@@ -67,7 +67,9 @@ for key, file in order:
     if not all(key in v2 for _, v2 in views): continue
     seen = [v2[key].get('joints', {}) for _, v2 in views]
     best = None
-    for flips in itertools.product([False, True], repeat=len(views)):
+    # ilk kameranın etiketi esas: bütün kameraları birlikte çevirmek izdüşümü değiştirmez, yalnız sol ve sağın adını
+    # takas eder; süreklilik bir kez o duruma düşeni orada tutuyordu (bıçaklı Blender çiftinde 79 kamera-kare)
+    for flips in ((False,) + f for f in itertools.product([False, True], repeat=len(views) - 1)):
         J, err = {}, 0.0
         for j in JOINTS:
             obs = [(P, sj[mirror(j) if fl else j]['img'], sj[mirror(j) if fl else j]['conf'])

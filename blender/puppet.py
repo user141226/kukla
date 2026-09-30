@@ -1,7 +1,7 @@
 """kukla — kuklacı: 3D eklem noktalarından (triangulate.py → tri.json) Mixamo iskeletine animasyon klibi.
 
   Blender -b --factory-startup -P blender/puppet.py -- --char <karakter.fbx> --points <klasör>/tri.json --fps <video fps>
-      --out <klasör> [--sigma <kare>] [--rig-calib rig_calib.json]
+      --out <klasör> [--sigma <kare>] [--rig-calib rig_calib.json] [--foot-lock]
 
 Gerçek kullanılmaz; <points> klasöründe truth.json varsa yalnız ölçüm için çıktı klasörüne kopyalanır.
 1. Zemin ve yön: yere basan ayak bileklerine düzlem oturtulur (zıplayan kareler dışarıda kalır), yukarı = düzlem
@@ -15,6 +15,7 @@ Gerçek kullanılmaz; <points> klasöründe truth.json varsa yalnız ölçüm i�
      belirsizdir; gövdenin önünden türeyen varsayılan düzleme geçilir (10–25° arası karışım). Bükülme ekseninin
      kemiğin kendi uzayındaki açısı --rig-calib ile Mixamo kliplerinden ölçülmüş olarak verilir (calibrate_rig.py).
    - Ayak: yere paralel, dizin baktığı yöne döner. El, baş, köprücük kemiği, parmaklar: üst kemiği izler (veri yok).
+   - --foot-lock: yere basan ayak (ayak bileği yavaş ve alçakta) basış boyunca kaymaz; diz IK ile yeniden kurulur.
 3. Anahtarlar videonun zamanında (kare 1 + t·30), dışa aktarma 30 fps; FBX ayarları Duellum'un klip hattıyla aynı.
 Çıktı: <out>/kukla.fbx, <out>/kukla.json (compare.py biçimi, kaynak 'kukla'), <out>/puppet.json (ayarlar, ölçek).
 """
@@ -28,6 +29,8 @@ def arg(k, d=None): return A[A.index(k) + 1] if k in A else d
 CHAR, PTS, OUT = Path(arg('--char')), Path(arg('--points')), Path(arg('--out'))
 FPS, SIGMA = float(arg('--fps')), float(arg('--sigma', 0))
 CALIB = json.load(open(arg('--rig-calib')))['limbs'] if arg('--rig-calib') else None
+FOOT_LOCK = '--foot-lock' in A
+LOCK_V, LOCK_H, LOCK_MIN, LOCK_RAMP = 0.35, 0.10, 0.1, 0.1   # m/s, m (ayak bileği, zeminin üstü), s, s
 OUT.mkdir(parents=True, exist_ok=True)
 NAMES = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow', 'rightWrist',
          'leftHip', 'leftKnee', 'leftAnkle', 'rightHip', 'rightKnee', 'rightAnkle']
@@ -129,6 +132,52 @@ NR = {s + 'Arm': rest_normals(s.capitalize() + 'Arm', s.capitalize() + 'Arm', s.
                               RJ[s + 'Shoulder'], RJ[s + 'Elbow'], +1) for s in ('left', 'right')}
 NR.update({s + 'Leg': rest_normals(s.capitalize() + 'Leg', s.capitalize() + 'UpLeg', s.capitalize() + 'Leg',
                                    RJ[s + 'Hip'], RJ[s + 'Knee'], -1) for s in ('left', 'right')})
+if FOOT_LOCK:
+    # Ayak kilidi: karakterin kendi bacak boylarıyla ayak bileğinin düştüğü yer (kalça eklemi + uyluk ve baldır yönleri).
+    # Yavaş ve alçaktaki ayak (basma) o basış boyunca tek noktaya sabitlenir, yüksekliği zemine konur; diz iki kemikli
+    # IK ile, bükülme yönü korunarak yeniden kurulur. Kilide giriş ve çıkış LOCK_RAMP saniyede yumuşatılır.
+    Lt = {s: np.linalg.norm(RJ[s + 'Knee'] - RJ[s + 'Hip']) for s in ('left', 'right')}
+    Ls = {s: np.linalg.norm(RJ[s + 'Ankle'] - RJ[s + 'Knee']) for s in ('left', 'right')}
+    rest_root0 = (RJ['leftHip'] + RJ['rightHip']) / 2
+    dhs = np.array([body({n: D[n][i] for n in NAMES}, 'Hip')[0] @ FH0.T for i in range(len(T))])
+    rootA = (D['leftHip'] + D['rightHip']) / 2
+    to_skel = lambda p: (p - MW[:3, 3]) @ MWi[:3, :3].T
+    locked = {}
+    for s in ('left', 'right'):
+        Hr = rootA + np.einsum('ijk,k->ij', dhs, RJ[s + 'Hip'] - rest_root0)
+        u, f = unit(D[s + 'Knee'] - D[s + 'Hip']), unit(D[s + 'Ankle'] - D[s + 'Knee'])
+        Kfk = Hr + Lt[s] * u; Afk = Kfk + Ls[s] * f
+        Aw = world(Afk)
+        v = np.zeros(len(T))
+        v[1:-1] = np.linalg.norm(Aw[2:, :2] - Aw[:-2, :2], axis=1) / (T[2:] - T[:-2]); v[0], v[-1] = v[1], v[-2]
+        c = (v < LOCK_V) & (Aw[:, 2] - rig_ankle_z < LOCK_H)
+        segs, i = [], 0
+        while i < len(T):
+            if not c[i]: i += 1; continue
+            j = i
+            while j + 1 < len(T) and c[j + 1]: j += 1
+            if T[j] - T[i] >= LOCK_MIN: segs.append((i, j))
+            i = j + 1
+        off = np.zeros((len(T), 3)); wt = np.zeros(len(T))
+        for i, j in segs:
+            tgt = np.r_[np.median(Aw[i:j + 1, :2], axis=0), rig_ankle_z]
+            off[i:j + 1] = tgt - Aw[i:j + 1]; wt[i:j + 1] = 1
+            for k in range(len(T)):                           # giriş/çıkış rampası: kenardaki farkı sönümle
+                dt = T[i] - T[k] if k < i else T[k] - T[j] if k > j else 0
+                w = 1 - dt / LOCK_RAMP
+                if 0 < dt < LOCK_RAMP and w > wt[k]:
+                    off[k] = w * (tgt - Aw[i if k < i else j]); wt[k] = w
+        Tg = to_skel(Aw + off)
+        for k in np.nonzero(wt)[0]:
+            e = Tg[k] - Hr[k]; d = np.clip(np.linalg.norm(e), abs(Lt[s] - Ls[s]) + 1e-4, (Lt[s] + Ls[s]) * 0.9999); e = unit(e)
+            p = (Kfk[k] - Hr[k]) - ((Kfk[k] - Hr[k]) @ e) * e     # dizin şimdiki yanı, hedef doğrusuna dik
+            if np.linalg.norm(p) < 1e-6 * Lt[s]: continue
+            ca = (Lt[s] ** 2 + d ** 2 - Ls[s] ** 2) / (2 * Lt[s] * d)
+            K = Hr[k] + Lt[s] * (ca * e + math.sqrt(max(0.0, 1 - ca * ca)) * unit(p))
+            D[s + 'Knee'][k] = D[s + 'Hip'][k] + (K - Hr[k])       # kuklacı yalnız yönleri kullanır
+            D[s + 'Ankle'][k] = D[s + 'Hip'][k] + d * e
+        locked[s] = {'segments': [[float(T[i]), float(T[j])] for i, j in segs], 'frames': int(sum(j - i + 1 for i, j in segs))}
+    print('KUKLA ayak kilidi: ' + ', '.join(f"{s} {len(v['segments'])} basış / {v['frames']} kare" for s, v in locked.items()))
 order = []
 def walk(b):
     order.append(b); [walk(c) for c in b.children]
@@ -206,5 +255,6 @@ bpy.ops.export_scene.fbx(filepath=str(OUT / 'kukla.fbx'), use_selection=True, ob
                          apply_scale_options='FBX_SCALE_NONE', apply_unit_scale=True, armature_nodetype='NULL',
                          primary_bone_axis='Y', secondary_bone_axis='X', path_mode='STRIP')
 json.dump({'points': str(PTS), 'fps': FPS, 'sigma': SIGMA, 'rig_calib': arg('--rig-calib'), 'scale': float(scale), 'frames': len(T),
-           'up_camera': up.tolist(), 'end_frame': sc.frame_end}, open(OUT / 'puppet.json', 'w'), indent=1)
+           'up_camera': up.tolist(), 'end_frame': sc.frame_end,
+           'foot_lock': locked if FOOT_LOCK else None}, open(OUT / 'puppet.json', 'w'), indent=1)
 print(f"KUKLA puppet: {len(T)} kare → {OUT / 'kukla.fbx'} (30 fps, {sc.frame_end} kare), ölçek {scale:.3f}")

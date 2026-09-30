@@ -1,15 +1,17 @@
 """kukla — doğruluk videosu: bir Mixamo klibini karakterle kare kare çizer, eklemlerin gerçek konumlarını yazar.
 
   Blender -b --factory-startup -P blender/render_truth.py -- --char <karakter.fbx> --clip <klip.fbx> --out <klasör>
-      [--azim 60] [--res 960]
+      [--azim 60] [--res 960] [--blades]
 
 --azim: kamera açısı, 0 = tam önden, 90 = karakterin sağından tam yandan.
+--blades: iki ele renkli bıçak (sağ elde 80 cm eflatun, sol elde 32 cm yeşil; düz tutuş, bıçak başparmak tarafından
+çıkar). truth.json'a kare başına bıçak dibi, ucu ve ön kol kemiğinin dönüşü yazılır (bıçak takibi ölçümü).
 Çıktı: <out>/frames/00001.png ... ve <out>/truth.json (kare başına eklem konumu, metre, Blender dünya ekseni:
 ileri -Y, karakterin sağı -X, yukarı +Z; ayrıca kamera matrisi).
 """
 import bpy, sys, json, math
 from pathlib import Path
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from bpy_extras.object_utils import world_to_camera_view
 
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -17,6 +19,7 @@ def arg(k, d=None): return A[A.index(k) + 1] if k in A else d
 CHAR, CLIP, OUT = Path(arg('--char')), Path(arg('--clip')), Path(arg('--out'))
 AZIM = math.radians(float(arg('--azim', 60)))
 RES = int(arg('--res', 960))
+BLADES = [('right', 'Right', 0.80, (1.0, 0.0, 1.0)), ('left', 'Left', 0.32, (0.0, 1.0, 0.0))] if '--blades' in A else []
 OUT.mkdir(parents=True, exist_ok=True)
 
 # Vision eklem adı → Mixamo kemiği (kemiğin başı eklemdir). root ayrıca: iki kalça ekleminin ortası.
@@ -55,13 +58,45 @@ def joints_now():
     J['root'] = (J['leftHip'] + J['rightHip']) / 2
     return J
 
-frames = []
+def attach_blade(side, L, rgb):
+    """Bıçağı ilk karedeki elin parmak köklerine göre yerleştirip el kemiğine bağlar."""
+    pb = lambda n: char.pose.bones['mixamorig:' + side + n]
+    mw = char.matrix_world
+    I, Pk, W, M = (mw @ pb(n).head for n in ('HandIndex1', 'HandPinky1', 'Hand', 'HandMiddle1'))
+    a = (I - Pk).normalized()                                  # tutuş ekseni, serçe parmaktan işaret parmağına
+    base = (I + Pk) / 2 + (M - W) * 0.4 + a * 0.06              # yumruğun başparmak tarafı
+    x = a.cross(M - W).normalized(); z = x.cross(a)
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    ob = bpy.context.active_object; ob.name = f'Blade_{side}'
+    mat = bpy.data.materials.new(ob.name); mat.use_nodes = True
+    bsdf = mat.node_tree.nodes['Principled BSDF']
+    bsdf.inputs['Base Color'].default_value = (*rgb, 1); bsdf.inputs['Roughness'].default_value = 0.5
+    ob.data.materials.append(mat)
+    ob.parent = char; ob.parent_type = 'BONE'; ob.parent_bone = 'mixamorig:' + side + 'Hand'
+    bpy.context.view_layer.update()
+    R = Matrix((x, a, z)).transposed()
+    ob.matrix_world = Matrix.Translation(base + a * (L / 2)) @ R.to_4x4() @ Matrix.Diagonal((0.035, L, 0.008, 1))
+    return ob
+sc.frame_set(f0)
+blade_obs = [(key, attach_blade(side, L, rgb)) for key, side, L, rgb in BLADES]
+def blades_now():
+    out = {}
+    for key, ob in blade_obs:
+        m = ob.matrix_world
+        fa = char.matrix_world @ char.pose.bones['mixamorig:' + key.capitalize() + 'ForeArm'].matrix
+        r = fa.to_3x3(); r = Matrix([c.normalized() for c in r.col]).transposed()
+        out[key] = {'base': list(m @ Vector((0, -0.5, 0))), 'tip': list(m @ Vector((0, 0.5, 0))),
+                    'forearm_rot': [list(row) for row in r]}
+    return out
+
+frames, blade_truth = [], []
 for f in range(f0, f1 + 1):
     sc.frame_set(f)
     frames.append(joints_now())
+    blade_truth.append(blades_now())
 
 # ---------------------------------------------------------------- kamera: bütün hareket kadraja girsin
-pts = [p for J in frames for p in J.values()]
+pts = [p for J in frames for p in J.values()] + [Vector(b[k]) for B in blade_truth for b in B.values() for k in ('tip',)]
 target = Vector((sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts), 0.95))
 cam_data = bpy.data.cameras.new('Cam'); cam_data.lens = 50; cam_data.sensor_width = 36
 cam = bpy.data.objects.new('Cam', cam_data); sc.collection.objects.link(cam); sc.camera = cam
@@ -104,7 +139,7 @@ cam_mat = [list(r) for r in cam.matrix_world]
 json.dump({
     'clip': CLIP.name, 'fps': 30, 'azim_deg': math.degrees(AZIM), 'cam_distance_m': round(d, 2),
     'camera_world': cam_mat, 'lens_mm': 50, 'sensor_mm': 36, 'res': RES,
-    'frames': [{'frame': f0 + i, 'file': f'{f0 + i:05d}.png', 'joints': {k: list(v) for k, v in J.items()}}
-               for i, J in enumerate(frames)],
+    'frames': [{'frame': f0 + i, 'file': f'{f0 + i:05d}.png', 'joints': {k: list(v) for k, v in J.items()},
+                **({'blades': blade_truth[i]} if BLADES else {})} for i, J in enumerate(frames)],
 }, open(OUT / 'truth.json', 'w'), indent=1)
 print(f'KUKLA truth: {len(frames)} kare, kamera {d:.1f} m, {OUT}')

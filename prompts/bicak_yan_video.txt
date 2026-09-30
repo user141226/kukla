@@ -1,0 +1,15 @@
+CAMERA FOR THE ENTIRE VIDEO, FROM THE FIRST TO THE LAST FRAME: a static tripod camera standing at the man's RIGHT side, 90 degrees away from the camera of the reference video. It is the camera of the start image {{node:node_ce3kwecr4k}} and it never changes. The man is seen from the SIDE for the whole video while he travels from the left third of the frame toward the right half of the frame.
+
+TIMELINE, every moment seen from this SIDE camera:
+0.0-0.5 s, SIDE VIEW: the video starts exactly as {{node:node_ce3kwecr4k}}, side profile facing the right edge of the frame, fists up holding the two blades. He winds up and raises one arm high above his head.
+0.5-1.0 s, SIDE VIEW: he steps toward the right side of the frame and spins around; for a moment we see his back.
+1.0-1.5 s, SIDE VIEW: coming out of the spin he lunges toward the right edge of the frame with one arm stretched out.
+1.5-2.2 s, SIDE VIEW: he leaps high into the air in a spinning jump, in the middle-right of the frame.
+2.2-3.0 s, SIDE VIEW: he lands and drops into a low crouch and kneel on the right half of the frame, still seen from the side.
+3.0-4.0 s, SIDE VIEW: he rises from the kneel into a fighting stance, side profile facing the right edge of the frame. The last frame is a side view.
+
+Take the timing and the body movements from the reference video {{node:node_9rv1gdmtby}}, but NOT its viewpoint. {{node:node_9rv1gdmtby}} is filmed from the front: never show that front view, never turn the man to face the camera, never switch, cut or morph to the reference video's angle at any moment of the video.
+
+BLADES: for the whole video he holds the magenta training sword in his right hand and the green training dagger in his left hand; they move exactly like in {{node:node_9rv1gdmtby}}. Both blades are rigid painted wooden training weapons: they stay perfectly straight, always keep the same length and the same flat matte colors (pure magenta, pure green), and never bend, vanish, glow or change hands.
+
+Same man, same clothes, plain gray studio wall and floor, soft daylight. His full body and both blades are always in frame, sharp focus, no motion blur. No zoom, no pan, no cut, no text, no music.

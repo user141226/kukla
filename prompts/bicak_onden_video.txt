@@ -1,0 +1,9 @@
+The video starts exactly as {{node:node_8c6aj481xk}}: the same man, the same clothes, the magenta training sword in his right hand and the green training dagger in his left hand.
+
+MOTION: he performs exactly the same full-body movements as the armored figure in the reference video {{node:node_aer3y68j4w}}, with exactly the same timing. Every step, turn, jump, arm swing and the final kneel happens at the same moment and at the same speed as in the reference video. His two blades move exactly like the magenta and green blades in {{node:node_aer3y68j4w}}: the magenta sword stays in his right fist and the green dagger stays in his left fist for the whole video, always pointing the same way as in the reference video.
+
+BLADES: both blades are rigid painted wooden training weapons. They stay perfectly straight, always keep the same length and the same flat matte colors (pure magenta, pure green). They never bend, never melt, never vanish, never change hands, never multiply, never glow.
+
+CAMERA: a static tripod camera in front of him, the same camera as {{node:node_8c6aj481xk}} and the reference video. No zoom, no pan, no cut.
+
+LOOK: photorealistic, plain gray studio wall and floor, soft daylight, sharp focus, no motion blur. His full body and both blades are always in frame. No text, no music, no other people.

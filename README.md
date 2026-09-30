@@ -16,7 +16,7 @@ Kaynak video Higgsfield'dan üretilmiş bir video da olabilir, telefonla çekilm
    Sonuç (30 Eyl 2026): tek kamera ~20–28°; iki açı (önden + saniye saniye prompt'la üretilmiş yandan video) +
    gerçeksiz kamera kestirimi ~15° / 11° (ortalama / medyan).
 2. **Kuklacı** (`puppet.py`, 30 Eyl 2026 ilk sürüm): eklem noktalarından Mixamo iskeletine kemik dönüşleri, zaman
-   süzgeci, Duellum'un FBX ayarlarıyla klip. Aynı ölçümle: aktarılan klip orijinale ne kadar yakın. Açık: ayak kilidi,
+   süzgeci, ayak kilidi, Duellum'un FBX ayarlarıyla klip. Aynı ölçümle: aktarılan klip orijinale ne kadar yakın. Açık:
    baş, el ve ayak yönü (Apple 2D'de verisi yok).
 3. **Gerçek kaynak:** ağır çekim Higgsfield videosu ya da telefon çekimi → hançer klibi → Duellum.
 
@@ -41,7 +41,10 @@ Kuklacı (`<blender>` = `Blender -b --factory-startup -P`, karakter Duellum'un P
 ```
 <blender> blender/calibrate_rig.py -- --char <karakter.fbx> --out rig_calib.json <mocap klipleri...>   # bir kez
 <blender> blender/puppet.py -- --char <karakter.fbx> --points work/tri_x/tri.json --fps <video fps> \
-    --out work/puppet_x --sigma 1.5 --rig-calib rig_calib.json          # → kukla.fbx, kukla.json
+    --out work/puppet_x --sigma 1.5 --rig-calib rig_calib.json --foot-lock   # → kukla.fbx, kukla.json
+<bpy> blender/footslide.py work/puppet_x                                 # ayak kayması (gerçek + fps.txt gerekir)
+vision/blade2d <kareler> <çıktı.json> sag:300 sol:120                  # renkli bıçak çizgisi (ton derece)
+<bpy> blender/blade3d.py work/x work/<a> work/<b> [--cams selfcal.json --tri tri.json]   # bıçak yönü 3D
 <bpy> blender/compare.py work/puppet_x 0 kukla                           # kemik yönü (gerçek varsa)
 <blender> blender/compare_rot.py -- --char <karakter.fbx> --a <asıl.fbx> --b work/puppet_x/kukla.fbx   # burulma dahil
 <blender> blender/render_compare.py -- --char <karakter.fbx> --a <asıl.fbx> --b work/puppet_x/kukla.fbx \
@@ -191,6 +194,18 @@ kalçasından; ölçek bacak boyundan.
   10–11°'e indirdi.
 - Verisi olmayan kemikler (gerçek eklemlerle bile): baş ~45°, el 26–43°, ayak ~40° (ayak hep yere paralel), kalça
   kemiği yönü ~10° (leğen eğimi omurga çizgisinden alınıyor).
+- Ayak kilidi (`--foot-lock`, 30 Eyl): karakterin bacak boylarıyla ayak bileği yavaş (< 0,35 m/s) ve alçakken
+  (zeminin < 10 cm üstü, en az 0,1 s) basış sayılır; o basış boyunca tek noktaya ve zemine sabitlenir, diz iki
+  kemikli IK ile bükülme yönü korunarak kurulur, giriş/çıkış 0,1 s. Ölçü `blender/footslide.py`: gerçeğin basma
+  karelerinde ayak bileğinin yatay hızı (cm/s, ortalama / medyan).
+
+  | girdi | kilitsiz | kilitli | kemik yönü kilitli (kilitsiz) |
+  |---|---|---|---|
+  | gerçek eklemler (mocap'in kendi kayması 4.8 / 1.0) | 4.8 / 1.0 | 0.5 / 0.0 | 1.1 / 1.1 (0.9 / 1.0) |
+  | YZ önden + sağ, σ 1,5 (mocap 5.6 / 0.9) | 22.1 / 14.2 | 12.4 / 0.0 | 14.9 / 11.6 (14.7 / 11.5) |
+
+  Kalan kayma kuklanın basış saymadığı gerçek basış kareleri (kukla 59, gerçek 66 kare). Ara karelerdeki 4 cm
+  sapma kilitten değil, 24 fps anahtarların 30 fps'e örneklenmesinden (kilitsizde de aynı).
 - Göz: `work/real/kukla_compare_AF_30.mp4`, `_90.mp4` (sol asıl, sağ mavimsi kukla). Hareket sırası ve zamanlama
   aynı; en belirgin fark çömelme (YZ videosu daha az iniyor).
 - Tuzaklar: Paladin FBX'i kendi T-poz eylemiyle gelir (anahtarları onun üstüne yazınca 2. karede dinlenme pozu
@@ -198,3 +213,41 @@ kalçasından; ölçek bacak boyundan.
   kukla FBX'inin kemik eksenleri Paladin'inkinden farklı: eylemi doğrudan Paladin'e takmak pozu bozar;
   `render_compare.py` / `compare_rot.py` karakterin kemiklerine klip iskeletini kopyalatır. Unity'de henüz denenmedi
   (Duellum'un balta klipleri aynı dışa aktarma ayarlarını kullanıyor).
+
+## Bıçak takibi (30 Eyl 2026)
+
+Soru: el ve hançer yönü videodan okunabilir mi? Apple'ın el modeli (`VNDetectHumanHandPoseRequest`) YZ videolarında
+eli ~%80 karede buluyor ama el 11–16 px; 3D'de el boyu 4,9–10,6 cm oynuyor, yönü komşu karelerde medyan 14° zıplıyor
+(ön kol 7°). Bu yüzden elin yerine bıçağın kendisi izlendi: uzun çubuk, aynı piksel hatasıyla çok daha az şaşar.
+
+- `render_truth.py --blades`: sağ ele 80 cm eflatun, sol ele 32 cm yeşil bıçak (el kemiğine bağlı); gerçeğe bıçak
+  dibi/ucu ve ön kol dönüşü yazılır. `vision/blade2d`: renge göre ayıklama, bıçağın görüntüdeki çizgisi.
+  `blender/blade3d.py`: her kameradaki çizgi kamera merkeziyle bir düzlem; bıçak yönü düzlemlerin kesişimi (uçların
+  eşleşmesi gerekmez), dip/uç seçimi bilek yakınlığı + süreklilik. İç tutarlılık (gerçeksiz): 3D bıçak boyu,
+  uçların izdüşüm hatası, yön titremesi. `blender/blade_puppet.py`: kuklacının eli (ön kolu izler) bıçağı nereye tutar.
+
+Bıçak yönü hatası, gerçeğe göre (derece, ortalama / medyan; kılıç = sağ, hançer = sol):
+
+| veri | videodan bıçak | kuklanın eli ön kolu izlerken |
+|---|---|---|
+| gerçek eklemler (kuklacının kendi kaybı) | | kılıç 33.5 / 30.8, hançer 28.3 / 22.8 |
+| Blender, önden + sağ, bilinen kameralar | kılıç 1.2 / 0.1, hançer 1.2 / 0.6 | kılıç 45.6 / 36.6, hançer 48.4 / 37.2 |
+| Blender, önden + sağ, öz-kalibrasyon | kılıç 3.4 / 1.0, hançer 1.8 / 1.2 | kılıç 45.4 / 35.7, hançer 47.6 / 37.1 |
+| YZ önden + sağ (Seedance 2.0 Fast, renkli idman bıçakları) | kılıç 38.5 / 40.0, hançer 67.6 / 42.4 | kılıç 37.0 / 30.9, hançer 55.6 / 58.6 |
+
+İç tutarlılık: Blender'da 3D bıçak boyu çeyrekler arası %4–5, uçlarda iki kamera 1,5 px, yön titremesi medyan ~2°;
+YZ çiftinde boy %29–37, uçlar 6–7 px, titreme medyan ~3° (%90 18–34°).
+
+- Yöntem çalışıyor: gerçek geometride (Blender) bıçak 1–3°, eli ön kola bağlamak ~36°.
+- YZ çiftinde kazanç yok. Bu çift zayıf: önden video referans hareketi kötü kopyaladı (gövde 32.6 / 25.4; önceki
+  çift 15.5 / 11.2; Blender referansına izdüşüm 53 px, önceki 15 px), yan video 49°'ye kaydı (1,5 s'den sonra önden
+  görünüyor), iki videodaki bıçak aynı katı çubuğu anlatmıyor (boy ±%30). YZ bıçağı temiz çiziyor (bulunma %92–100,
+  başlangıç karelerinde açı rehberle 0,3–9° içinde), sorun iki videonun birbirine sadakati.
+- Yol: iki telefonla gerçek çekim (renkli çubukla) Blender'daki gibi tutarlı geometri verir; YZ videosundan hançer
+  yönü şimdilik IK ile (Duellum'da).
+- Yan bulgu, düzeltildi: `triangulate.py` bütün kameraların sol/sağ etiketini birlikte çevirebiliyordu (izdüşümü
+  değiştirmez, yalnız adları takas eder; süreklilik o durumu koruyordu). Bıçaklı Blender çiftinde 79 kamera-kare,
+  gövde 42.9 / 14.9 → düzeltmeyle 16.1 / 8.2. Artık ilk kameranın etiketi esas. YZ çiftleri etkilenmedi; bıçaksız
+  Blender çifti 12.5 / 7.3 → 13.0 / 7.5.
+- Dreamina: başlangıç kareleri 2 × 22, videolar 2 × 192 = 428 kr (toplam 1384 kr). Prompt'lar `prompts/bicak_*.txt`,
+  videolar `work/real/blade_front_v1.mp4`, `blade_side_v1.mp4`.
