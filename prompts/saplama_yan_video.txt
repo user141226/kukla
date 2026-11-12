@@ -1,0 +1,13 @@
+CAMERA FOR THE ENTIRE VIDEO, FROM THE FIRST TO THE LAST FRAME: a static tripod camera standing at the man's RIGHT side, 90 degrees away from the camera of the reference video. It is the camera of the start image {{node:node_dr74n4gxnk}} and it never changes. The man is seen from the SIDE for the whole video: he starts in the left third of the frame, lunges toward the right edge of the frame, and returns.
+
+TIMELINE, every moment seen from this SIDE camera:
+0.0-0.5 s, SIDE VIEW: the video starts exactly as {{node:node_dr74n4gxnk}}: side profile facing the right edge of the frame, sword at his right hip on the near side.
+0.5-1.5 s, SIDE VIEW: wind-up. He sinks his weight onto his back leg and draws the sword hand back beside his right hip, elbow pulled behind him toward the left edge of the frame. His torso coils so that his chest turns partly toward this camera. The sword point aims level at the right edge of the frame.
+1.5-2.2 s, SIDE VIEW: thrust. He explodes toward the right edge of the frame: his right foot takes one long step toward the right edge and lands with a deeply bent knee, his left leg stretches out straight behind him toward the left edge. His right arm shoots out completely straight at chest height and the sword point travels along one perfectly straight horizontal line toward the right edge of the frame. His whole body moves about one meter to the right.
+2.2-3.4 s, SIDE VIEW: he freezes in the deep lunge in the middle of the frame, in side profile: right arm and sword form one horizontal line pointing at the right edge, front knee bent, back leg straight, torso leaning forward. Motionless and heavy.
+3.4-4.3 s, SIDE VIEW: he raises the sword upright, pulls his right foot back toward the left and stands up.
+4.3-5.0 s, SIDE VIEW: he is back in the ready stance in the left third of the frame, side profile facing the right edge. The last frame is a side view like the first frame.
+
+Take the timing and the body movements from the reference video {{node:node_wgrb4n42ef}}, but NOT its viewpoint. {{node:node_wgrb4n42ef}} is filmed from the front: there he lunges toward the camera. Here the same lunge goes toward the right edge of the frame. Never show that front view, never turn the man to face the camera, never switch, cut or morph to the reference video's angle at any moment of the video.
+
+Same man, same clothes, same wooden practice sword always in his right hand, plain gray studio wall and floor, soft daylight, sharp focus, very little motion blur. His whole body and the whole sword are always in frame. No zoom, no pan, no cut, no text, no music.

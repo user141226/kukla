@@ -1,0 +1,16 @@
+The video starts exactly as {{node:node_6rt10qcksz}}: the same man, the same clothes, the wooden practice sword in his right hand.
+
+CAMERA FOR THE ENTIRE VIDEO: a static tripod camera in front of him at chest height, exactly the camera of {{node:node_6rt10qcksz}}. It never moves. No zoom, no pan, no tilt, no cut.
+
+ACTION: one single heavy sword THRUST (a stab) straight toward the camera, performed by a strong trained medieval fighter. It is a thrust, not a cut: the sword never swings in an arc.
+
+TIMELINE:
+0.0-1.0 s: he holds the ready stance of the first frame, balanced, eyes on the camera, sword at his right hip.
+1.0-2.0 s: WIND-UP. He sinks his weight onto his back leg and draws the sword hand back beside his right hip, elbow pulled behind his body. His right shoulder and right hip turn away from the camera, his left shoulder comes toward the camera. The sword point now aims level, straight at the camera.
+2.0-2.6 s: THRUST. He explodes forward: his front foot takes one long step toward the camera and lands with a deeply bent knee, his back leg straightens and drives. His hips and shoulders rotate hard so that his right shoulder comes forward. His right arm shoots out completely straight at chest height. The sword point travels along one perfectly straight horizontal line toward the camera, the blade in line with his forearm from start to end.
+2.6-3.6 s: HOLD. He freezes in the deep lunge: right arm fully extended, sword level and motionless, front knee bent over the front foot, back leg straight, torso leaning forward. Heavy and solid.
+3.6-5.0 s: RECOVER. He pulls the sword back to his right hip and steps his front foot back, returning to the ready stance of the first frame at the same spot. The last frame looks like the first frame.
+
+STYLE: real body weight, grounded, deliberate and powerful. Both feet stay on the ground except for the single lunge step. No jumping, no spinning, no extra flourishes, no second attack. The wooden sword stays rigid and straight, always the same length, always in his right hand.
+
+LOOK: photorealistic, same man and clothes, plain gray studio wall and floor, soft daylight, sharp focus, very little motion blur. His whole body, both feet and the whole sword stay inside the frame for the entire video. No text, no music, no other people.

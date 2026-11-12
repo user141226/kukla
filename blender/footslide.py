@@ -1,6 +1,7 @@
 """kukla — ayak kayması: yere basan ayak ne kadar kayıyor (cm/s).
 
-  <bpy> blender/footslide.py <klasör> [kaynak]      (truth.json + <kaynak>.json, varsayılan kaynak 'kukla')
+  <bpy> blender/footslide.py <klasör> [kaynak]      (truth.json + <kaynak>.json, varsayılan kaynak 'kukla';
+                                                     truth.json yoksa yalnız kaynağın kendi basma kareleri)
 
 Basma kareleri gerçekten seçilir: ayak bileği, klip boyunca en alçak olduğu yerin en çok 4 cm üstünde ve yatay hızı
 0,4 m/s'nin altında. Bu karelerde ayak bileğinin yatay hızı ortalanır: gerçeğin kendisi (mocap'in kendi kayması),
@@ -14,8 +15,10 @@ from pathlib import Path
 
 DIR = Path(sys.argv[1]); SRC = sys.argv[2] if len(sys.argv) > 2 else 'kukla'
 H_TOL, V_TOL = 0.04, 0.4
-truth = json.load(open(DIR / 'truth.json'))
-src = {f['file']: f for f in json.load(open(DIR / f'{SRC}.json'))['frames']}
+HAS_TRUTH = (DIR / 'truth.json').exists()                # gerçek yoksa (dış video) yalnız kaynağın kendi basışı ölçülür
+src_frames = json.load(open(DIR / f'{SRC}.json'))['frames']
+src = {f['file']: f for f in src_frames}
+truth = json.load(open(DIR / 'truth.json')) if HAS_TRUTH else {'frames': [{'file': f['file'], 'joints': {j: f['joints'][j]['pos'][12:15] for j in ('leftAnkle', 'rightAnkle')}} for f in src_frames]}
 fps = float(open(DIR / 'fps.txt').read()) if (DIR / 'fps.txt').exists() else float(truth.get('fps', 30))
 
 files, G, S = [], [], []
@@ -42,7 +45,8 @@ def slide(X, C):
 CG, CS = contact(G), contact(S)
 lines = [f"KUKLA ayak kayması ({SRC}): {len(files)} kare, {fps:g} fps",
          f"  gerçeğin basma kareleri: sol {CG[:, 0].sum()}, sağ {CG[:, 1].sum()}; kaynağın kendi basma kareleri: sol {CS[:, 0].sum()}, sağ {CS[:, 1].sum()}"]
-for name, X, C in (('gerçek, gerçeğin basışında', G, CG), (f'{SRC}, gerçeğin basışında', S, CG), (f'{SRC}, kendi basışında', S, CS)):
+if not HAS_TRUTH: lines[1] = f"  gerçek yok; kaynağın kendi basma kareleri: sol {CS[:, 0].sum()}, sağ {CS[:, 1].sum()}"
+for name, X, C in ((('gerçek, gerçeğin basışında', G, CG), (f'{SRC}, gerçeğin basışında', S, CG)) if HAS_TRUTH else ()) + ((f'{SRC}, kendi basışında', S, CS),):
     sp = slide(X, C)
     lines.append(f"  {name:<30} kayma ort {sp.mean():5.1f} cm/s, medyan {np.median(sp):5.1f}, %90 {np.percentile(sp, 90):5.1f} ({len(sp)} kare çifti)")
 print('\n'.join(lines))

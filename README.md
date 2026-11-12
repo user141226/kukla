@@ -328,6 +328,58 @@ def load_pose(key, path):   # kukla_pose.json → SRC[key]
 Göz: `work/real/kukla_saplama_olculen.mp4` (sol asıl Mixamo, sağ mavimsi hibrit, videodaki hat) ve
 `kukla_saplama_yatay.mp4` (hat yataya çevrili). Turuncu çubuk kılıç.
 
+## YZ saplama videosu (13 Kas 2026)
+
+İlk gerçek deneme: hareket Dreamina'da üretildi (Mixamo'da olmayan hamleli kılıç saplaması), iki açıdan, Kukla'dan
+geçti. Doğru cevap yok; ölçüler iç tutarlılık ve saplama ölçütü.
+
+**Tarif** (Seedance 2.0 Fast 720p; toplam 404 kredi, tekrar gerekmedi):
+1. Önden başlangıç karesi: GPT Image 2.5, kimlik görseli + yazıyla poz ve kadraj (`prompts/saplama_onden_baslangic.txt`,
+   22 kr). Adam küçük tutulur, önünde boş zemin: hamlede kameraya yaklaşınca kadrajdan taşmasın.
+2. Önden video: başlangıç karesinden, saniye saniye yazılmış hareket (`saplama_onden_video.txt`; 5 s, 120 kr).
+3. Önden video ölçülür (Apple 2D): hamle adımının, tutuşun ve toparlanmanın gerçek zamanları. Yan prompt'un
+   zaman çizelgesi istenen değil, **ölçülen** zamanlarla yazılır.
+4. Yan başlangıç karesi: önden başlangıç karesi referans, "aynı an, sağ yandaki ikinci kamera" (`saplama_yan_baslangic.txt`, 22 kr).
+5. Yan video: yan başlangıç karesi + önden video referans, saniye saniye `SIDE VIEW` kalıbı (`saplama_yan_video.txt`;
+   5 s, 240 kr). Videoyu referans vermek fiyatı ikiye katlıyor (aynı model referanssız 120).
+
+**Sonuç, kapılara göre** (videolar 60 fps, 301 kare; `work/real/saplama_front_v1.mp4`, `saplama_side_v1.mp4`):
+
+| ölçü | kapı | sonuç |
+|---|---|---|
+| Apple 2D'nin insanı bulduğu kare | | 301 / 301, iki videoda da |
+| öz-kalibrasyon izdüşümü, medyan | ≤ 6 px / 960 | 4,2 px / 1112 ve 3,8 px / 1280 (960'a göre 3,6 ve 2,9) |
+| kemik boyu sapması, medyan | ≤ %8 | %4,5 |
+| kameralar arası açı | 45–100° | 93° |
+| sol / sağ düzeltilen kamera-kare | | 0 / 550 |
+| zaman eşlemesi | | t_yan = 1,095·t_ön − 0,225 s (yan video hareketi ~%10 farklı hızda oynuyor; eşleme bunu alıyor) |
+| ayak kayması, kilitli (kilitsiz) | ≤ 5 cm/s | 0,9 (8,8) |
+| uç hattan sapma, hibrit (katmansız) | ≤ 2 cm | 0,0 / 0,0 (9,0 / 24,1) |
+| bıçak–hat açısı, hibrit (katmansız) | ≤ 5° | 0,0° (43,0°) |
+| bilek bükülmesi | ≤ 40° | **44°** hat yatayken, 52° videodaki hatta (5°); en çok hazırlık anında |
+| kalça ileri (hamle) | ≥ 30 cm | 109 cm (vuruş penceresinde 58); Mixamo Stabbing 5 cm |
+
+- Şimdiye kadarki en tutarlı YZ çifti (eski iyi çift: çift başına 4–6 px ama gövde 15,5°; kötü çift ~20 px). Fark:
+  yan prompt'un çizelgesi önden videodan ölçüldü, hareket tek ve yalın (bir hamle), kadraj geniş.
+- Hareketin kendisi: kalça 109 cm ilerliyor ve 0,83 → 0,60 m alçalıyor; hazırlıkta omuz hattı −31° sarılıyor, vuruşta
+  kalça +94°, omuz +96° dönüyor (sarılmadan uzanmaya omuz 127°); 2,1–3,4 s derin hamlede tutuş; klip başladığı yere
+  dönüyor (kök farkı 1 cm). Vuruş penceresi 1,70–2,08 s; uç yolu 1,45 m, tepe uç hızı 5,1 m/s; uzanmada uç kalçadan
+  1,73 m ileride, yerden 1,16 m (yatay hat).
+- Ayaklar tek doğrultuda gezdiği için (dar kenar bacak boyunun %2'si) yukarı yönü kameraların ufkundan alındı.
+- Gerçek olmadığı için gövdenin kemik açısı hatası bilinmiyor; Blender testindeki 9,4° burada ölçülemez. Kullanıcı
+  onayı (yan yana çizim) ve oyunda doğrulama bekliyor.
+- Çıktı: `work/sap_puppet_aim/` (`kukla_pose.json`, `kukla.fbx`; 144 kare, 4,8 s). Göz:
+  `work/real/kukla_yz_saplama_yan.mp4`, `kukla_yz_saplama_karsi.mp4` (sol: kol videodaki gibi; sağ, mavimsi: hibrit).
+- `footslide.py` artık gerçek yokken de çalışır (kaynağın kendi basma kareleri).
+
+**Dreamina (13 Kas 2026).** Eski hesapta VIP kapanmış: VIP'siz yalnız Seedance 1.0 Pro Fast 720p (5 s 95 kr, video
+referansı almaz) ve Seedream 2K görseller açık. Komut satırı yeni VIP hesaba bağlandı (eski hesabın tuvallerine
+komut satırından erişilmiyor); tuval `saplama`, iş durumu `work/real/dreamina_job_saplama.json`. Fiyatlar (4 s video,
+referanssız / video referanslı): Seedance 2.0 Mini 68 / 136 · 2.0 Fast 96 / 192 · 2.5 Flash 480p 160 / 320, 720p
+340 / 680 · 2.5 480p 204 / 336, 720p 444 / 888 · 2.0 720p 220 / 440 · HappyHorse 1.1 364 · Wan 3.0 372 / 744 ·
+Gemini Omni 1.1 Flash 496. Görsel: Seedream 4.7 2K 8 · GPT Image 2.5 1K 22 · Seedream 5.0 Pro 27 · 5.5 30.
+Denenmeyen ucuz fikir: tek videoda iki görüş (bölünmüş kadraj), ~142 kr.
+
 ## Yol haritası (12 Kas 2026)
 
 Kullanıcı kararları (12 Kas 2026): önce hibrit saplama; asıl kliplerin hareket kaynağı YZ videosu (Dreamina), gerçek
@@ -337,7 +389,7 @@ Kullanıcı kararları (12 Kas 2026): önce hibrit saplama; asıl kliplerin hare
 |---|---|---|---|
 | 1 | Hibrit saplama katmanı + ölçüt + Duellum poz dosyası (Blender'da, doğru cevabı bilinen kliple) | uç hattan ≤ 2 cm; bıçak–hat ≤ 5°; gövde (kılıç kolu hariç) ≤ 10° ort.; ayak kayması ≤ 5 cm/s; poz dosyası Paladin'de ≤ 0,1 cm | **yapıldı:** 0,0 cm; 0,0°; 9,4°; 0,0 cm/s; 0,00 cm |
 | 2 | Oyunda doğrulama: hibrit klip Duellum'un bir kopyasında (APFS klon) Humanoid'e girer, oyundaki kemikler kaydedilir | Blender ↔ Unity uç yüksekliği ±2 cm; uç hattan ≤ 3 cm; vuruş dışında uç sıçraması ≤ 15 cm / kare; ayak kayması ≤ 5 cm/s | sırada |
-| 3 | YZ saplama videosu: önden + saniye saniye prompt'la yandan (hamle adımı, kalça ve omuz dönüşü); hibritten geçer | gerçek yok, iç tutarlılık: öz-kalibrasyon izdüşümü medyan ≤ 6 px / 960, kemik boyu sapması ≤ %8, kameralar arası 45–100°; kilitli ayak kayması ≤ 5 cm/s; saplama: uç ≤ 2 cm, bilek ≤ 40°, kalça ileri ≥ 30 cm; yan yana çizimde kullanıcı onayı | her üretim önce fiyat + onay (geçmiş: çift ~428 kr); iki çift kapıdan geçmezse dur, kaynak yeniden sorulur |
+| 3 | YZ saplama videosu: önden + saniye saniye prompt'la yandan (hamle adımı, kalça ve omuz dönüşü); hibritten geçer | gerçek yok, iç tutarlılık: öz-kalibrasyon izdüşümü medyan ≤ 6 px / 960, kemik boyu sapması ≤ %8, kameralar arası 45–100°; kilitli ayak kayması ≤ 5 cm/s; saplama: uç ≤ 2 cm, bilek ≤ 40°, kalça ileri ≥ 30 cm; yan yana çizimde kullanıcı onayı | **ilk çift yapıldı (13 Kas, 404 kr):** 3,6 / 2,9 px; %4,5; 93°; 0,9 cm/s; 0,0 cm; kalça 109 cm. Açık: bilek 44° (kapı 40°), kullanıcı onayı |
 | 4 | Akış klipleri: zincirin üç vuruşu tek videoda; savuruşta kural "bıçak bir düzlemde" (saplamadaki hat gibi) | bıçağın düzlemden sapması ≤ 5 cm rms; geçişte el sıçraması ≤ 15 cm / kare; savuruşta uç hızı ≥ 20 m/s | 3'ten sonra |
 | 5 | Duellum'a teslim: `load_pose` ile kaynak, zamanlama ve temas karesi Duellum hattında, telefonda eski / yeni | Duellum'un kendi kapıları (temas ≤ 1 kare, telefonda his) | Duellum oturumunda |
 
