@@ -9,6 +9,9 @@ video ──► göz (Apple Vision, 3D eklem noktaları) ──► kuklacı (Ble
 
 Kaynak video Higgsfield'dan üretilmiş bir video da olabilir, telefonla çekilmiş gerçek bir insan da.
 
+Bugünkü iş (12 Kas 2026): Duellum'un "baskı zinciri" combo klipleri: kılıç saplaması ve vuruşlar arası akış. Kukla
+hibrit çalışır: gövde ve bacak videodan, silah kolu ve ucun hattı IK'dan (aşağıda "Saplama: hibrit" ve "Yol haritası").
+
 ## Aşamalar
 
 1. **Ölçüm:** doğru cevabı bilinen bir Mixamo klibi Blender'da Duellum karakteriyle videoya çevrilir,
@@ -41,14 +44,16 @@ Kuklacı (`<blender>` = `Blender -b --factory-startup -P`, karakter Duellum'un P
 ```
 <blender> blender/calibrate_rig.py -- --char <karakter.fbx> --out rig_calib.json <mocap klipleri...>   # bir kez
 <blender> blender/puppet.py -- --char <karakter.fbx> --points work/tri_x/tri.json --fps <video fps> \
-    --out work/puppet_x --sigma 1.5 --rig-calib rig_calib.json --foot-lock   # → kukla.fbx, kukla.json
+    --out work/puppet_x --sigma 1.5 --rig-calib rig_calib.json --foot-lock   # → kukla.fbx, kukla.json, kukla_pose.json
+    [--thrust right [--thrust-aim 0,0]]                                  # saplama katmanı: silah kolu IK, uç düz hatta
+<blender> blender/thrust_metric.py -- <klip.fbx> [...]                   # saplama ölçütü: uç hattan kaç cm, bıçak kaç derece
 <bpy> blender/footslide.py work/puppet_x                                 # ayak kayması (gerçek + fps.txt gerekir)
 vision/blade2d <kareler> <çıktı.json> sag:300 sol:120                  # renkli bıçak çizgisi (ton derece)
 <bpy> blender/blade3d.py work/x work/<a> work/<b> [--cams selfcal.json --tri tri.json]   # bıçak yönü 3D
 <bpy> blender/compare.py work/puppet_x 0 kukla                           # kemik yönü (gerçek varsa)
 <blender> blender/compare_rot.py -- --char <karakter.fbx> --a <asıl.fbx> --b work/puppet_x/kukla.fbx   # burulma dahil
 <blender> blender/render_compare.py -- --char <karakter.fbx> --a <asıl.fbx> --b work/puppet_x/kukla.fbx \
-    --out work/cmp --azim 30                                             # yan yana çizim (B mavimsi)
+    --out work/cmp --azim 30 [--sword 1.10]                              # yan yana çizim (B mavimsi; kılıç çubuğu)
 ```
 `rig_calib.json` Duellum'un 25 mocap klibinden ölçüldü (Guard_*, BlockHit_* IK'lı oldukları için ve test klibi
 Pack_SlashCombo hariç).
@@ -251,3 +256,100 @@ YZ çiftinde boy %29–37, uçlar 6–7 px, titreme medyan ~3° (%90 18–34°).
   Blender çifti 12.5 / 7.3 → 13.0 / 7.5.
 - Dreamina: başlangıç kareleri 2 × 22, videolar 2 × 192 = 428 kr (toplam 1384 kr). Prompt'lar `prompts/bicak_*.txt`,
   videolar `work/real/blade_front_v1.mp4`, `blade_side_v1.mp4`.
+
+## Saplama: hibrit (12 Kas 2026)
+
+Soru: Duellum'un kılıç saplaması (zincir bitiricisi) için Kukla, Mixamo + IK'dan iyi sonuç verebilir mi?
+Ölçü `blender/thrust_metric.py`: vuruş penceresinde (kolun uzandığı kareler) kılıç ucunun en iyi oturan doğrudan
+sapması (cm) ve bıçağın o doğruyla açısı. Kılıç Duellum'un tutuşuyla (el → orta parmak kökü, 1,13 m).
+
+**Mixamo'da kılıç saplaması yok.** Duellum'un elindeki 11 klip ölçüldü (Stabbing ×2, Sword and Shield attack 1–4 ve
+slash 5, Downward, One Hand Sword Combo, Stable Sword Inward / Outward Slash): hepsinde bıçak gittiği yöne en az 55°
+açılı (55–112°), yani savuruş ya da hançer saplaması. Ayırt eden ölçü açıdır; kısa bir pencerede uç yana doğru düz
+de gidebilir. En yakını "Stabbing" (arka el): uç hattan 23,7 / 45,2 cm (rms / en çok), bıçak–hat 55,5°, kalça 5 cm
+ilerliyor (hamle adımı yok), hat 26° yukarı.
+
+**Aynı klip Kukla'dan** (önden + yandan Blender çizimi, öz-kalibrasyon; test klibi Stabbing):
+
+| girdi | gövde, kılıç kolu hariç (ort °) | kılıç kolu üst / ön (ort °) | ayak kayması cm/s | uç hattan rms / en çok cm | bıçak–hat ° |
+|---|---|---|---|---|---|
+| Mixamo klibinin kendisi | 0 | 0 | 4,0 | 23,7 / 45,2 | 55,5 |
+| tek kamera önden / yandan (Apple 3D, bütün gövde) | 19,4 / 35,4 | | | | |
+| iki kamera, kuklacı, kilitsiz | 9,0 | 6,9 / 12,3 | 7,7 | | |
+| iki kamera, kuklacı, ayak kilidi | 9,4 | 7,0 / 12,3 | 0,0 | 11,0 / 17,7 | 43,5 |
+| **hibrit: + saplama katmanı (videodaki hat, 23°)** | 9,4 | 11,3 / 14,8 | 0,0 | **0,0 / 0,0** | **0,0** |
+| hibrit, hat yataya çevrili (`--thrust-aim 0,0`) | 9,4 | 11,1 / 15,6 | 0,0 | 0,0 / 0,0 | 0,0 |
+| gerçek eklemler + saplama katmanı (katmanın kendi kaybı) | 1,3 | 3,7 / 3,8 | 0,0 | 0,0 / 0,0 | 0,0 |
+
+- Kılıç kolunun "hatası" hibritte bilerek büyür: kol artık videoyu değil hattı izler.
+- Bıçak takibi aynı çiftte kılıç 2,6° / 2,6°, hançer 2,6° / 3,0° (ort / medyan): tutarlı görüntüde bıçak videodan okunuyor. Saplamada
+  gerek yok (hat kuralla kurulur), akış kliplerinde kullanılacak.
+- Tek kamera saplamada da yetmiyor; "saplama yandan bakınca düzlemde, tek yan video yeter" fikri tutmadı (35,4°).
+- Kalan en kötü kemik sol ön kol (19°): Duellum'da kalkan kolu, orada IK ile tutulur.
+- Ayak kilidi sağ baldıra ~6° ekliyor (5,3 → 11,0): asıl klipte arka ayak topuğu kalkık, kilit ayağı düz basıyor.
+
+**Saplama katmanı** (`puppet.py --thrust right`): gövde ve bacak videodan kalır, silah kolu IK ile yeniden kurulur.
+- Pencere videodaki kolun kendi uzanışından bulunur (omuz–bilek uzaklığının en hızlı arttığı aralık).
+- Bilek o aralıkta gittiği yolun kirişine izdüşürülür: ilerleme videonun zamanlamasıyla, yol düz. Bu "hareket
+  önceliğiyle düzeltme"nin işe yarayan hali: gürültülü ölçüm atılmıyor, kurala oturtuluyor.
+- El, bıçağı hatta yatıracak kadar bilekten döner; dirsek ön kolu hatta yatıran yana geçer (bilek az kırılsın).
+- Klip saplamanın gittiği yöne döndürülür (yan duruşta ilk karedeki kalça önü rakibe bakmaz; Stabbing'de 68–71°).
+- `--thrust-aim yükseliş,sapma` hattı yolun ortasından yeniden yönlendirir; kolun yetişmediği yerde bilek hat boyunca
+  geri kayar (uç hatta kalır).
+- Ölçüm anahtarlanmış pozdan ve FBX geri yüklenerek ayrı ayrı yapıldı: ikisinde de 0,0 cm / 0,0°.
+- Açık: bilek bükülmesi videodaki hatta 34°, yataya çevrilince 44° (gerçek eklemlerde 30° / 61°; en çok hazırlık
+  anında, 0,30 s). Hat omuza yakın geçince artıyor.
+
+**Yukarı yönü hatası (bulundu, düzeltildi).** Zemin, yere basan ayak bileklerine oturtulan düzlemdi; ayaklar
+yerinden oynamayınca noktalar bir öbek, düzlemin normali rastgele: Stabbing'de 75,5°, Downward'da 95,9°, Attack_Side'da
+13,9° yanlış (kemik açısı ölçüsü bunu görmez, kılıç yere saplanıyordu). Artık ayakların gezdiği alan dar ise
+(dar kenar < bacak boyunun %12'si) yukarı yönü kameraların ufkundan alınır: kameralar yatay tutulmuş sayılır, yukarı
+her kameranın yatay eksenine diktir (`selfcal.json`). Hata: Blender çiftlerinde 0,2–0,8°, üç YZ çiftinde 1,3 / 4,4 / 6,2°
+(düzlem, ayakların gezdiği iki YZ çiftinde 2,5 / 4,3°; ayaklar gezdiğinde düzlem kalır). Kamera yoksa denge (kalça iki ayağın
+üstünde): 2,6–10,3°. `--up x,y,z` ile elle verilir. Eski koşular (ayaklar geziyor) birebir aynı: 14,9° / 11,6°, 1,1°.
+
+**Duellum bağlantısı.** `kukla.fbx` Blender'a geri yüklenince kemik eksenleri Paladin'inkinden farklı (medyan 88°;
+Duellum'un kendi dışa aktardığı klipler de öyle, 74°); Duellum hattının `load()`'u eylemi doğrudan Paladin'e taktığı
+için FBX kaynak olamaz. Kuklacı artık `kukla_pose.json` da yazar: 30 fps tam karelerde bütün kemiklerin yerel dönüşü
+(`rotation_quaternion`, w x y z) ve kalça konumu, Paladin'in kendi kemik uzayında. Duellum'un yüklediği gibi
+(`automatic_bone_orientation=False, ignore_leaf_bones=True`) taze yüklenen Paladin'e uygulanınca eklemler 0,00 cm
+tutuyor. Okuyan taraf (Duellum, `build_sword.py` içine):
+
+```python
+def load_pose(key, path):   # kukla_pose.json → SRC[key]
+    d = json.loads(Path(path).read_text()); act = bpy.data.actions.new('SRC_' + key); act.use_fake_user = True; use(act)
+    for f in range(d['frames']):
+        for n, e in d['bones'].items():
+            pb = char.pose.bones[n]; pb.rotation_quaternion = e['quat'][f]; pb.keyframe_insert('rotation_quaternion', frame=1 + f)
+            if 'loc' in e: pb.location = e['loc'][f]; pb.keyframe_insert('location', frame=1 + f)
+    SRC[key] = act
+```
+
+Göz: `work/real/kukla_saplama_olculen.mp4` (sol asıl Mixamo, sağ mavimsi hibrit, videodaki hat) ve
+`kukla_saplama_yatay.mp4` (hat yataya çevrili). Turuncu çubuk kılıç.
+
+## Yol haritası (12 Kas 2026)
+
+Kullanıcı kararları (12 Kas 2026): önce hibrit saplama; asıl kliplerin hareket kaynağı YZ videosu (Dreamina), gerçek
+çekim değil. Sıra getiri / emek ölçümüne göre; her adımın kapısı sayıyla.
+
+| # | Adım | Kabul ölçütü | Durum |
+|---|---|---|---|
+| 1 | Hibrit saplama katmanı + ölçüt + Duellum poz dosyası (Blender'da, doğru cevabı bilinen kliple) | uç hattan ≤ 2 cm; bıçak–hat ≤ 5°; gövde (kılıç kolu hariç) ≤ 10° ort.; ayak kayması ≤ 5 cm/s; poz dosyası Paladin'de ≤ 0,1 cm | **yapıldı:** 0,0 cm; 0,0°; 9,4°; 0,0 cm/s; 0,00 cm |
+| 2 | Oyunda doğrulama: hibrit klip Duellum'un bir kopyasında (APFS klon) Humanoid'e girer, oyundaki kemikler kaydedilir | Blender ↔ Unity uç yüksekliği ±2 cm; uç hattan ≤ 3 cm; vuruş dışında uç sıçraması ≤ 15 cm / kare; ayak kayması ≤ 5 cm/s | sırada |
+| 3 | YZ saplama videosu: önden + saniye saniye prompt'la yandan (hamle adımı, kalça ve omuz dönüşü); hibritten geçer | gerçek yok, iç tutarlılık: öz-kalibrasyon izdüşümü medyan ≤ 6 px / 960, kemik boyu sapması ≤ %8, kameralar arası 45–100°; kilitli ayak kayması ≤ 5 cm/s; saplama: uç ≤ 2 cm, bilek ≤ 40°, kalça ileri ≥ 30 cm; yan yana çizimde kullanıcı onayı | her üretim önce fiyat + onay (geçmiş: çift ~428 kr); iki çift kapıdan geçmezse dur, kaynak yeniden sorulur |
+| 4 | Akış klipleri: zincirin üç vuruşu tek videoda; savuruşta kural "bıçak bir düzlemde" (saplamadaki hat gibi) | bıçağın düzlemden sapması ≤ 5 cm rms; geçişte el sıçraması ≤ 15 cm / kare; savuruşta uç hızı ≥ 20 m/s | 3'ten sonra |
+| 5 | Duellum'a teslim: `load_pose` ile kaynak, zamanlama ve temas karesi Duellum hattında, telefonda eski / yeni | Duellum'un kendi kapıları (temas ≤ 1 kare, telefonda his) | Duellum oturumunda |
+
+Sırada olmayanlar ve nedeni:
+- **Gerçek çekim (iki telefon):** ölçülen en iyi yol (tutarlı görüntüde gövde 9°, bıçak 2,6°), ama kullanıcı YZ'yi
+  seçti. 3. adım iki denemede kapıdan geçmezse ilk yedek. Eksik: `selfcal.py` zaman kaymasını ±0,6 s arıyor (iki
+  telefon için el çırpma ya da geniş arama), dikey video ve 60 fps denenmedi.
+- **Yalnız hareket önceliği (bıçak takibini kuralla düzeltmek):** saplamada katman zaten kuralı uyguluyor. Savuruş
+  düzlemi 4. adımda aynı kalıpla gelir.
+- **Tek video + daha iyi derinlik:** tek kamera 19–35°; ticari kullanıma açık yeni bir kaldırıcı ölçülmedi
+  (MediaPipe denenebilir). Getirisi belirsiz, en sonda.
+- **Dürüst sınır:** yalnız saplama için Kukla şart değil; Duellum mızrak dürtmesini elle kurulmuş gövde + IK ile
+  yaptı. Kukla'nın farkı videodan gelen adım, ağırlık aktarımı ve vuruşlar arası akış. Bugünkü deneme klibinde
+  (Mixamo Stabbing) hamle adımı yok: kalça 3–5 cm ilerliyor; bu fark ancak 3. adımdaki videoyla görülecek.
+

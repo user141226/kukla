@@ -1,6 +1,6 @@
 # Kukla — CLAUDE.md
 
-Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellum: kılıç + hançer klipleri. Durum ve bulgular `README.md`'de.
+Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellum: "baskı zinciri" combo klipleri (kılıç saplaması, vuruşlar arası akış; 12 Kas 2026). Durum, bulgular ve yol haritası `README.md`'de.
 
 ## Kapsam
 - Hedef dar: Duellum'un ihtiyacı olan klipler. Araç, işini ölçümle kanıtlarsa büyür (kullanıcı kararı, 29 Eyl 2026). Oyun yerine araç yapmaya kaymamak için yeni özellik ancak bir Duellum klibine hizmet ediyorsa girer.
@@ -18,6 +18,10 @@ Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellu
   yüklerken klibi bir kare geç başlatır; kukla FBX'inin kemik eksenleri Paladin'inkinden farklıdır, eylemi Paladin'e
   doğrudan takma (klip iskeletini COPY_TRANSFORMS ile kopyalat: render_compare.py).
 - Blender 5'te FBX'ten gelen eylem iskelet nesnesinin kendi dönüşümünü de anahtarlar; nesneyi taşımak için üst nesne kullan.
+- Ayaklar yerinden oynamıyorsa (saplama, baş üstü vuruş) zemin düzlemi belirsizdir, "yukarı" 75–96° yanlış çıkabilir;
+  kemik açısı ölçüsü bunu görmez. Kuklacı o durumda yukarıyı kameraların ufkundan alır (`selfcal.json` nokta
+  dosyasının yanında olmalı) ve hangi yolu seçtiğini `KUKLA zemin:` satırında yazar; satırı oku.
+- `kukla.fbx` Duellum'un klip hattına kaynak olamaz (geri yüklenince kemik eksenleri farklı); kaynak `kukla_pose.json`.
 - Mixamo klipleri gövdeyi döndürebilir (Standing Melee Attack Downward ~100°). Kamera açısı klip ortalamasına göre verilir, yine de bazı kareler arkadan görünür.
 
 ## İletişim

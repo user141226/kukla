@@ -1,12 +1,13 @@
 """kukla — iki klibi aynı karakterle, aynı sahnede yan yana çizer (gözle karşılaştırma).
 
   Blender -b --factory-startup -P blender/render_compare.py -- --char <karakter.fbx> --a <klip A.fbx> --b <klip B.fbx>
-      --out <klasör> [--azim 30] [--labels "Asıl,Kukla"] [--res 960x540] [--tint-b r,g,b | none]
+      --out <klasör> [--azim 30] [--labels "Asıl,Kukla"] [--res 960x540] [--tint-b r,g,b | none] [--sword 1.10]
 
 İki klip de ilk anahtarı sahnenin 1. karesine gelecek şekilde kaydırılır (Blender FBX'i geri yüklerken kuklanın
 klibini bir kare geç başlatır). Karakter, klibin kendi iskeletini dünya uzayında kopyalar. B, ilk karede A'yla aynı yöne bakacak şekilde döndürülür ve kameradan bakınca A'nın sağına konur.
 --azim: kamera açısı, 0 = A'nın ilk karedeki önünden, 90 = sağından. B'nin zırhı renkle ayrılır (varsayılan mavimsi);
-ilk karede ikisinin görüntüdeki yeri yazdırılır.
+ilk karede ikisinin görüntüdeki yeri yazdırılır. --sword: iki karakterin sağ eline Duellum'un tutuşuyla (bıçak ekseni
+el → orta parmak kökü, kabza elden 3 cm ileride) verilen boyda parlak bir kılıç çubuğu; saplamada ucun hattı görünsün.
 Çıktı: <out>/frames/00001.png ... (video.py encode ile mp4'e çevrilir).
 """
 import bpy, sys, math
@@ -22,6 +23,7 @@ AZIM = math.radians(float(arg('--azim', 30)))
 LABELS = arg('--labels', 'A,B').split(',')
 TINT_B = tuple(float(v) for v in arg('--tint-b', '0.55,0.75,1.4').split(',')) if arg('--tint-b') != 'none' else None
 RW, RH = (int(v) for v in arg('--res', '960x540').split('x'))
+SWORD = float(arg('--sword', 0))
 GAP = 1.6   # iki karakter arası, metre
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -73,11 +75,25 @@ place.matrix_world = M                                  # dönüşümü de anaht
 clip_b.parent = place; clip_b.matrix_parent_inverse = Matrix.Identity(4)
 bpy.context.view_layer.update()
 
+def tip(arm):
+    h, m = head(arm, 'RightHand'), head(arm, 'RightHandMiddle1'); return h + (m - h).normalized() * (0.03 + SWORD)
+if SWORD:
+    sm_ = bpy.data.materials.new('Kilic'); sm_.use_nodes = True; bs = sm_.node_tree.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value = (1.0, 0.35, 0.05, 1); bs.inputs['Emission Color'].default_value = (1.0, 0.35, 0.05, 1)
+    bs.inputs['Emission Strength'].default_value = 1.5
+    for arm in (ca, cb):                                    # el kemiğine bağlı çubuk; yerel z = bıçak ekseni
+        h, m = head(arm, 'RightHand'), head(arm, 'RightHandMiddle1'); d = (m - h).normalized()
+        bpy.ops.mesh.primitive_cube_add(size=1); sw = bpy.context.active_object; sw.name = 'Kilic'
+        sw.data.materials.append(sm_)
+        x = (Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((0, 1, 0))).cross(d).normalized(); y = d.cross(x)
+        Mw = Matrix((x, y, d)).transposed().to_4x4() @ Matrix.Diagonal((0.03, 0.012, SWORD, 1)); Mw.translation = h + d * (0.03 + SWORD / 2)
+        sw.parent = arm; sw.parent_type = 'BONE'; sw.parent_bone = 'mixamorig:RightHand'
+        bpy.context.view_layer.update(); sw.matrix_world = Mw
 pts = []
 for f in range(1, N + 1):
     sc.frame_set(f)
     for arm in (ca, cb):
-        pts += [head(arm, n) for n in ('Head', 'LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'Hips')]
+        pts += [head(arm, n) for n in ('Head', 'LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'Hips')] + ([tip(arm)] if SWORD else [])
 mid = sum(pts, Vector()) / len(pts); mid.z = 0.95
 cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.lens = 35
