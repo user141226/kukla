@@ -1,0 +1,29 @@
+#!/bin/zsh
+# kukla — oyunda doğrulama: klibi Duellum'un KOPYASINDA (APFS klon, work/unity_mirror) Humanoid alır, oyundaki
+# şövalyede örnekler ve Blender'daki kliple karşılaştırır. Asıl Duellum klasörüne yazmaz.
+#   ./run_unity_check.sh <kukla klasörü: kukla.fbx (+ puppet.json)> [...]
+# Çıktı: work/unity_mirror/Duellum/KuklaVerify/ (json + png), rapor ekrana. Kopya yoksa oluşturulur (anında, disk
+# yemez); Duellum'un kodu değiştiyse work/unity_mirror'ı silip yeniden koş.
+set -e
+cd "$(dirname "$0")"
+DUELLUM=${DUELLUM:-../duellum}
+UNITY=${UNITY:-/Applications/Unity/Hub/Editor/$(sed -n 's/^m_EditorVersion: //p' $DUELLUM/Duellum/ProjectSettings/ProjectVersion.txt)/Unity.app/Contents/MacOS/Unity}
+BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+BPY=/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13
+M=work/unity_mirror/Duellum
+if [ ! -d $M ]; then mkdir -p work/unity_mirror; cp -Rc $DUELLUM/Duellum $M; rm -rf $M/Temp; echo "KUKLA unity: kopya oluşturuldu → $M"; fi
+A=$M/Assets/_Project/Art/Animations/Kukla
+rm -rf $A $A.meta $M/KuklaVerify; mkdir -p $A
+cp unity/KuklaVerifyRun.cs $M/Assets/_Project/Scripts/Editor/KuklaVerifyRun.cs
+for d in "$@"; do cp $d/kukla.fbx $A/$(basename $d).fbx; done
+$UNITY -batchmode -projectPath $M -executeMethod Duellum.EditorTools.KuklaVerifyRun.Run -logFile work/unity_mirror/verify.log || { echo "KUKLA unity: Unity hata verdi, work/unity_mirror/verify.log"; grep -E "error CS|\[KuklaVerify\] HATA|Exception" work/unity_mirror/verify.log | head -20; exit 1; }
+grep "\[KuklaVerify\]" work/unity_mirror/verify.log | sort -u
+for d in "$@"; do
+  n=$(basename $d)
+  $BLENDER -b --factory-startup -P blender/unity_ref.py -- $d/kukla.fbx $M/KuklaVerify/${n}_blender.json 2>&1 | grep -E "KUKLA|Error|Traceback" || true
+  W=$($BPY -c "import json,sys; t=json.load(open('$d/puppet.json')).get('thrust'); print('--window %d,%d' % tuple(t['frames']) if t else '')" 2>/dev/null || true)
+  for v in gomulu kilic; do $BPY blender/unity_compare.py $M/KuklaVerify/${n}_blender.json $M/KuklaVerify/${n}_$v.json ${=W}; done
+  for view in yan oyun; do
+    $BLENDER -b --factory-startup -P blender/video.py -- encode $M/KuklaVerify/${n}_${view}_kareler $M/KuklaVerify/${n}_$view.mp4 --fps 30 2>&1 | grep -E "KUKLA|Error|Traceback" || true
+  done
+done

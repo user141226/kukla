@@ -9,7 +9,7 @@ Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellu
 ## Kurallar
 - Ölçmeden "oldu" deme. Her aşama `run_test.sh` / `blender/compare.py` sayısıyla raporlanır: kemik açısı hatası (derece) asıl ölçü, eklem konumu (cm) ve titreme yardımcı.
 - Lisans: yalnız ticari kullanıma açık bileşen. Apple Vision (sistemde), MediaPipe (Apache 2.0) uygun. SMPL tabanlı modeller (GVHMR, WHAM vb.) ticari kullanıma kapalı, kullanılmaz. Higgsfield'daki Meshy kütüphanesinin lisansı gri.
-- `work/` git dışı (kareler, json, rapor). Kod `vision/` (Swift, Apple Vision) ve `blender/` (Blender 5.2 başsız + Blender'ın numpy'lı python'u).
+- `work/` git dışı (kareler, json, rapor; Duellum'un Unity kopyası `work/unity_mirror` da orada). Kod `vision/` (Swift, Apple Vision), `blender/` (Blender 5.2 başsız + Blender'ın numpy'lı python'u) ve `unity/` (Duellum kopyasında çalışan doğrulama betiği).
 - Blender başsız: `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P <script> -- ...`. numpy gerekiyorsa `/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13` (sistem python'unda numpy yok).
 
 ## Bilinen tuzaklar
@@ -22,6 +22,8 @@ Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellu
   kemik açısı ölçüsü bunu görmez. Kuklacı o durumda yukarıyı kameraların ufkundan alır (`selfcal.json` nokta
   dosyasının yanında olmalı) ve hangi yolu seçtiğini `KUKLA zemin:` satırında yazar; satırı oku.
 - `kukla.fbx` Duellum'un klip hattına kaynak olamaz (geri yüklenince kemik eksenleri farklı); kaynak `kukla_pose.json`.
+- Unity'de Kukla klibi kök poza gömülü alınmalı (dönüş, Y, XZ; aslına göre). Kılıcın bugünkü klip ayarıyla hamle ve
+  kalça dönüşü silinir, saplama hattı yana savrulur. Her yeni klip `./run_unity_check.sh` ile oyundaki şövalyede ölçülür.
 - Mixamo klipleri gövdeyi döndürebilir (Standing Melee Attack Downward ~100°). Kamera açısı klip ortalamasına göre verilir, yine de bazı kareler arkadan görünür.
 
 ## İletişim

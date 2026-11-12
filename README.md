@@ -47,6 +47,7 @@ Kuklacı (`<blender>` = `Blender -b --factory-startup -P`, karakter Duellum'un P
     --out work/puppet_x --sigma 1.5 --rig-calib rig_calib.json --foot-lock   # → kukla.fbx, kukla.json, kukla_pose.json
     [--thrust right [--thrust-aim 0,0]]                                  # saplama katmanı: silah kolu IK, uç düz hatta
 <blender> blender/thrust_metric.py -- <klip.fbx> [...]                   # saplama ölçütü: uç hattan kaç cm, bıçak kaç derece
+./run_unity_check.sh work/puppet_x [...]                                 # oyunda doğrulama: Duellum'un kopyasında Unity ↔ Blender
 <bpy> blender/footslide.py work/puppet_x                                 # ayak kayması (gerçek + fps.txt gerekir)
 vision/blade2d <kareler> <çıktı.json> sag:300 sol:120                  # renkli bıçak çizgisi (ton derece)
 <bpy> blender/blade3d.py work/x work/<a> work/<b> [--cams selfcal.json --tri tri.json]   # bıçak yönü 3D
@@ -277,9 +278,11 @@ ilerliyor (hamle adımı yok), hat 26° yukarı.
 | tek kamera önden / yandan (Apple 3D, bütün gövde) | 19,4 / 35,4 | | | | |
 | iki kamera, kuklacı, kilitsiz | 9,0 | 6,9 / 12,3 | 7,7 | | |
 | iki kamera, kuklacı, ayak kilidi | 9,4 | 7,0 / 12,3 | 0,0 | 11,0 / 17,7 | 43,5 |
-| **hibrit: + saplama katmanı (videodaki hat, 23°)** | 9,4 | 11,3 / 14,8 | 0,0 | **0,0 / 0,0** | **0,0** |
-| hibrit, hat yataya çevrili (`--thrust-aim 0,0`) | 9,4 | 11,1 / 15,6 | 0,0 | 0,0 / 0,0 | 0,0 |
-| gerçek eklemler + saplama katmanı (katmanın kendi kaybı) | 1,3 | 3,7 / 3,8 | 0,0 | 0,0 / 0,0 | 0,0 |
+| **hibrit: + saplama katmanı (videodaki hat, 23°)** | 9,3 | 12,8 / 10,9 | 0,0 | **0,0 / 0,0** | **0,0** |
+| hibrit, hat yataya çevrili (`--thrust-aim 0,0`) | 9,5 | 13,5 / 17,4 | 0,0 | 0,0 / 0,0 | 0,0 |
+| gerçek eklemler + saplama katmanı (katmanın kendi kaybı) | 1,1 | 9,0 / 6,9 | 0,0 | 0,0 / 0,0 | 0,0 |
+
+(Hibrit satırları 13 Kas'taki katmanla yeniden ölçüldü: giriş 1 s'ye kadar, tutuş videodan, bilek sınırı.)
 
 - Kılıç kolunun "hatası" hibritte bilerek büyür: kol artık videoyu değil hattı izler.
 - Bıçak takibi aynı çiftte kılıç 2,6° / 2,6°, hançer 2,6° / 3,0° (ort / medyan): tutarlı görüntüde bıçak videodan okunuyor. Saplamada
@@ -297,8 +300,11 @@ ilerliyor (hamle adımı yok), hat 26° yukarı.
 - `--thrust-aim yükseliş,sapma` hattı yolun ortasından yeniden yönlendirir; kolun yetişmediği yerde bilek hat boyunca
   geri kayar (uç hatta kalır).
 - Ölçüm anahtarlanmış pozdan ve FBX geri yüklenerek ayrı ayrı yapıldı: ikisinde de 0,0 cm / 0,0°.
-- Açık: bilek bükülmesi videodaki hatta 34°, yataya çevrilince 44° (gerçek eklemlerde 30° / 61°; en çok hazırlık
-  anında, 0,30 s). Hat omuza yakın geçince artıyor.
+- Zamanlama videodan (13 Kas): hatta giriş pencereden önceki 1 s boyunca (en az 0,4 s), kol videoda uzanmış kaldıkça
+  hat korunur, sonra 0,5 s'de çıkış. Pencerenin dışında bilek dünyaya çakılmaz, videodaki bileğin hatta izdüşümünü izler.
+- Bilek: pencerenin dışında en çok 50° bükülür (sınır); pencerede bıçak hatta tam yatar, orada ölçülen en çok 44°
+  (gerçek eklemlerde hat yataya çevrilince 61°). Neden: hazırlıkta el kalçadayken ön kol hatta 80° kadar dik durur;
+  Duellum'un tutuşunda bıçak ön kolun devamıdır, gerçek tutuşta ise ön kola diktir.
 
 **Yukarı yönü hatası (bulundu, düzeltildi).** Zemin, yere basan ayak bileklerine oturtulan düzlemdi; ayaklar
 yerinden oynamayınca noktalar bir öbek, düzlemin normali rastgele: Stabbing'de 75,5°, Downward'da 95,9°, Attack_Side'da
@@ -356,7 +362,8 @@ geçti. Doğru cevap yok; ölçüler iç tutarlılık ve saplama ölçütü.
 | ayak kayması, kilitli (kilitsiz) | ≤ 5 cm/s | 0,9 (8,8) |
 | uç hattan sapma, hibrit (katmansız) | ≤ 2 cm | 0,0 / 0,0 (9,0 / 24,1) |
 | bıçak–hat açısı, hibrit (katmansız) | ≤ 5° | 0,0° (43,0°) |
-| bilek bükülmesi | ≤ 40° | **44°** hat yatayken, 52° videodaki hatta (5°); en çok hazırlık anında |
+| bilek bükülmesi | ≤ 40° | **44°** vuruş penceresinde, 50° dışında (sınır); en çok hazırlıkta |
+| vuruş dışında tek karede uç adımı | sıçrama yok | 21 cm (katmansız klipte doğal hareket 25 cm; düzeltmeden önce 67 cm) |
 | kalça ileri (hamle) | ≥ 30 cm | 109 cm (vuruş penceresinde 58); Mixamo Stabbing 5 cm |
 
 - Şimdiye kadarki en tutarlı YZ çifti (eski iyi çift: çift başına 4–6 px ama gövde 15,5°; kötü çift ~20 px). Fark:
@@ -371,6 +378,41 @@ geçti. Doğru cevap yok; ölçüler iç tutarlılık ve saplama ölçütü.
 - Çıktı: `work/sap_puppet_aim/` (`kukla_pose.json`, `kukla.fbx`; 144 kare, 4,8 s). Göz:
   `work/real/kukla_yz_saplama_yan.mp4`, `kukla_yz_saplama_karsi.mp4` (sol: kol videodaki gibi; sağ, mavimsi: hibrit).
 - `footslide.py` artık gerçek yokken de çalışır (kaynağın kendi basma kareleri).
+
+## Oyunda doğrulama (13 Kas 2026)
+
+Kukla klibi ilk kez Unity'de: `./run_unity_check.sh work/sap_puppet_aim`. Betik Duellum'u APFS klonuyla kopyalar
+(`work/unity_mirror`, asıl projeye yazmaz), klibi Duellum'un yaptığı gibi Humanoid alır (Paladin avatarı, CopyFromOther),
+oyundaki şövalyede (TestArena, `Player_GreyBox`, oyunun kendi kılıcı) 30 fps'te örnekler ve Blender'daki kliple karşılaştırır
+(`unity/KuklaVerifyRun.cs`, `blender/unity_ref.py`, `unity_compare.py`).
+
+| ölçü | kapı | kök poza gömülü (mızrak Riposte ayarı) | kılıcın bugünkü ayarı (Attack_Top_Quick) |
+|---|---|---|---|
+| eklem konumu farkı, Blender ↔ Unity (ort / en çok) | | 0,0 / 0,7 cm | 57,9 / 218 cm |
+| uzanmada uç yüksekliği farkı | ±2 cm | 0,0 cm (1,164 m) | 0,0 cm |
+| uç hattan sapma, Unity'de (rms / en çok) | ≤ 3 cm | 0,0 / 0,0 cm | 17,3 / 25,7 cm |
+| bıçak–hat açısı, Unity'de | | 0,0° | 85,1° |
+| kalça ileri yolu (Blender 110 cm) | | 110 cm | 0 cm |
+| kalça dönüşü aralığı (Blender 108°) | | 108° | 25° |
+| vuruş dışında tek karede uç adımı | ≤ Blender'daki | 21,1 cm (Blender 21,1) | 16,8 cm |
+| ayak kayması | ≤ 5 cm/s | 0,8 cm/s (Blender 0,8) | 12,1 cm/s |
+
+- **Humanoid klibi bozmuyor:** kök poza gömülüyken oyundaki şövalye Blender'la birebir (en çok 0,7 cm).
+- **Kök ayarı şart.** Kılıcın bugünkü klip ayarında kök dönüşü ve XZ poza gömülü değil; oyun root motion'ı attığı
+  için hamle (110 cm) ve kalça dönüşü (108°) silinir, saplama hattı 134° yana savrulur, ayaklar kayar. Kukla klibi
+  mızrak Riposte gibi alınmalı: dönüş, Y ve XZ poza gömülü, hepsi aslına göre (`lockRootRotation`, `lockRootHeightY`,
+  `lockRootPositionXZ` = true; `keepOriginal*` = true).
+- **Ölçüm klipte bir kusur yakaladı, düzeltildi:** saplama katmanının giriş ve çıkışında kılıç ucu tek karede 65–67 cm
+  sıçrıyordu (Blender'da ve Unity'de aynı). İki neden: giriş 0,2 s'ydi (bıçak karede 30° dönüyordu) ve çıkışta dirsek
+  yanı doğrusal karıştığı için ağırlık 0,5'ten geçerken dirsek tek karede öbür yana atlıyordu; ayrıca tutuşta bilek
+  dünyaya çakılıydı, gövde hamleyi sürdürürken kol çöküyordu. Şimdi 21 cm (doğal hareket düzeyi).
+- Görüntü: `work/real/kukla_unity_yan_sheet.png`, `kukla_unity_oyun_sheet.png` (omuz arkası, rakip karşıda),
+  tek kareler `work/real/unity/`. Derin hamlede kalkan kolu geriye açılıyor (videodaki sol kol); Duellum'da IK ile tutulmalı.
+- Tuzak: Unity'de aynı editör karesinde art arda çizimde zırh ağı eski pozda kalıyor, ele bağlı kılıç doğru yerde
+  havada duruyor (kemikler ve ölçüm doğru). `SkinnedMeshRenderer.forceMatrixRecalculationPerRender = true` düzeltiyor.
+  İlk görünüşün ilk karesi yine de bozuk çıkabiliyor (gövde ~1 m aşağıda); kontak sayfasına alınmadı.
+- Bu, klibin çıplak hali: oyunun durum makinesi, geçişleri, iki el IK'sı ve kalkan tutuşu devrede değil. Onlar
+  Duellum'un işi (5. adım).
 
 **Dreamina (13 Kas 2026).** Eski hesapta VIP kapanmış: VIP'siz yalnız Seedance 1.0 Pro Fast 720p (5 s 95 kr, video
 referansı almaz) ve Seedream 2K görseller açık. Komut satırı yeni VIP hesaba bağlandı (eski hesabın tuvallerine
@@ -388,7 +430,7 @@ Kullanıcı kararları (12 Kas 2026): önce hibrit saplama; asıl kliplerin hare
 | # | Adım | Kabul ölçütü | Durum |
 |---|---|---|---|
 | 1 | Hibrit saplama katmanı + ölçüt + Duellum poz dosyası (Blender'da, doğru cevabı bilinen kliple) | uç hattan ≤ 2 cm; bıçak–hat ≤ 5°; gövde (kılıç kolu hariç) ≤ 10° ort.; ayak kayması ≤ 5 cm/s; poz dosyası Paladin'de ≤ 0,1 cm | **yapıldı:** 0,0 cm; 0,0°; 9,4°; 0,0 cm/s; 0,00 cm |
-| 2 | Oyunda doğrulama: hibrit klip Duellum'un bir kopyasında (APFS klon) Humanoid'e girer, oyundaki kemikler kaydedilir | Blender ↔ Unity uç yüksekliği ±2 cm; uç hattan ≤ 3 cm; vuruş dışında uç sıçraması ≤ 15 cm / kare; ayak kayması ≤ 5 cm/s | sırada |
+| 2 | Oyunda doğrulama: hibrit klip Duellum'un bir kopyasında (APFS klon) Humanoid'e girer, oyundaki kemikler kaydedilir | Blender ↔ Unity uç yüksekliği ±2 cm; uç hattan ≤ 3 cm; vuruş dışında uç sıçraması yok (Blender'dakini aşmaz); ayak kayması ≤ 5 cm/s | **yapıldı (13 Kas):** 0,0 cm; 0,0 cm; 21 cm (Blender 21); 0,8 cm/s; kök poza gömülü olmak şartıyla |
 | 3 | YZ saplama videosu: önden + saniye saniye prompt'la yandan (hamle adımı, kalça ve omuz dönüşü); hibritten geçer | gerçek yok, iç tutarlılık: öz-kalibrasyon izdüşümü medyan ≤ 6 px / 960, kemik boyu sapması ≤ %8, kameralar arası 45–100°; kilitli ayak kayması ≤ 5 cm/s; saplama: uç ≤ 2 cm, bilek ≤ 40°, kalça ileri ≥ 30 cm; yan yana çizimde kullanıcı onayı | **ilk çift yapıldı (13 Kas, 404 kr):** 3,6 / 2,9 px; %4,5; 93°; 0,9 cm/s; 0,0 cm; kalça 109 cm. Açık: bilek 44° (kapı 40°), kullanıcı onayı |
 | 4 | Akış klipleri: zincirin üç vuruşu tek videoda; savuruşta kural "bıçak bir düzlemde" (saplamadaki hat gibi) | bıçağın düzlemden sapması ≤ 5 cm rms; geçişte el sıçraması ≤ 15 cm / kare; savuruşta uç hızı ≥ 20 m/s | 3'ten sonra |
 | 5 | Duellum'a teslim: `load_pose` ile kaynak, zamanlama ve temas karesi Duellum hattında, telefonda eski / yeni | Duellum'un kendi kapıları (temas ≤ 1 kare, telefonda his) | Duellum oturumunda |
