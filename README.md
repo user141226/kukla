@@ -616,7 +616,13 @@ omuz hattı 5,7 · kalça hattı 8,6 · omurga 2,7 (eski: 12,5 · 17,9 · 7,2 ·
   --thrust right --thrust-aim 0,0 --sigma 3 --fps 60`). Noktalar `work/sap_tri_govde/`.
 - Eski ve yeni klibin gövdesi arasındaki fark 8,6° / 6,2° (ortalama / medyan kemik yönü). Gerçek olmadığı için hangisinin
   doğru olduğu ölçülemez; Blender testlerinde yeni yöntem her klipte daha yakın. Göz: `work/real/kukla_govde_saplama_yan.mp4`,
-  `kukla_govde_saplama_karsi.mp4` (sol eski, sağ mavimsi yeni). Yeni klip Unity'de denenmedi (dışa aktarma değişmedi).
+  `kukla_govde_saplama_karsi.mp4` (sol eski, sağ mavimsi yeni).
+- **Oyunda doğrulama** (`./run_unity_check.sh work/sap_puppet_aim work/sap_puppet_govde`, kök poza gömülü; eski → yeni):
+  Blender ↔ Unity eklem farkı en çok 0,7 → 0,8 cm; uzanmada uç yüksekliği farkı 0,0 → 0,0 cm (1,164 → 1,158 m); uç
+  hattan 0,0 / 0,0 → 0,0 / 0,0 cm, bıçak–hat 0,0°; kalça ileri 110 → 108 cm, dönüş 108° → 106° (Unity = Blender);
+  vuruş dışında uç adımı 21,1 → 23,7 cm; ayak kayması 0,8 → 0,7 cm/s. Dört kapı da geçiyor. Kılıcın bugünkü kök
+  ayarıyla yeni klip de bozuluyor (hamle 0 cm, hat 140° yana): kök ayarı şartı aynen geçerli. Görüntü:
+  `work/real/kukla_unity_govde_saplama_oyun.mp4`, `kukla_unity_govde_saplama_yan.mp4`.
 - Zaman eşlemesi değişti: t_yan = 1,025·t_ön − 0,133 s (eski 1,095·t − 0,225). Bu çiftte hız oranı zayıf belirleniyor:
   epipolar hata 1,02–1,12 arasında bir vadi boyunca 4,4–5,0 px; iki eşleme vuruş anında (1,5–2 s) aynı yere düşüyor,
   klibin başında ve sonunda 0,1–0,25 s ayrılıyor. Yeni 2D ile en küçük nokta daha belirgin (4,4'e karşı 5,0 px).
