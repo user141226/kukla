@@ -17,7 +17,8 @@ hibrit çalışır: gövde ve bacak videodan, silah kolu ve ucun hattı IK'dan (
 1. **Ölçüm:** doğru cevabı bilinen bir Mixamo klibi Blender'da Duellum karakteriyle videoya çevrilir,
    Vision'dan geçirilir, çıkan hareket orijinalle karşılaştırılır. Asıl ölçü kemik açısı hatası (derece).
    Sonuç (30 Eyl 2026): tek kamera ~20–28°; iki açı (önden + saniye saniye prompt'la üretilmiş yandan video) +
-   gerçeksiz kamera kestirimi ~15° / 11° (ortalama / medyan).
+   gerçeksiz kamera kestirimi ~15° / 11° (ortalama / medyan). 13 Kas 2026: Blender'da çizilmiş (gerçeği tam bilinen)
+   yedi klipte iki kamera 8–14° → 5–8° (aşağıda "Gövde hatası").
 2. **Kuklacı** (`puppet.py`, 30 Eyl 2026 ilk sürüm): eklem noktalarından Mixamo iskeletine kemik dönüşleri, zaman
    süzgeci, ayak kilidi, Duellum'un FBX ayarlarıyla klip. Aynı ölçümle: aktarılan klip orijinale ne kadar yakın. Açık:
    baş, el ve ayak yönü (Apple 2D'de verisi yok).
@@ -28,14 +29,15 @@ hibrit çalışır: gövde ve bacak videodan, silah kolu ve ucun hattı IK'dan (
 ```
 ./run_test.sh <klip.fbx> <kamera açısı> work/<ad>     # çiz + Apple 3D + ölç (ham ve süzgeçli)
 vision/pose3d <kareler> <çıktı.json>                  # Apple 3D modeli
-vision/pose2d <kareler> <çıktı.json>                  # Apple 2D modeli
+vision/pose2d <kareler> <çıktı.json> [--plain]        # Apple 2D modeli (kırpma + ayna; --plain: eski tek okuma)
 <bpy> blender/lift.py work/<ad> [--ortho] [--calib c.json]   # kendi kaldırıcımız: 2D + kemik boyu → 3D
 <bpy> blender/compare.py work/<ad> [sigma] [vision|lift]     # kemik açısı hatası
 <bpy> blender/diag2d.py work/<ad>                     # hata görüntüde mi derinlikte mi
 <bpy> blender/calibrate.py c.json work/<ad> ...       # Apple 2D eklem tanımı ↔ Mixamo farkı
 <bpy> blender/triangulate.py work/tri_x work/<a> work/<b> [...]   # çok kamera: üçgenleme (kaynak 'tri')
 <bpy> blender/selfcal.py work/tri_x work/<a> work/<b>             # öz-kalibrasyon: zaman eşlemesi + iki kamera, gerçeksiz
-<bpy> blender/triangulate.py work/tri_x work/<a> work/<b> --cams work/tri_x/selfcal.json
+<bpy> blender/triangulate.py work/tri_x work/<a> work/<b> --cams work/tri_x/selfcal.json [--plain]   # --plain: 13 Kas öncesi yöntem
+<bpy> blender/budget.py work/b_x work/<a> work/<b>     # hata bütçesi: hangi aşama kaç derece (gerçeği bilinen çizimlerde)
 ```
 
 `selfcal.py` her klasörde `frames/`, `vision2d.json` ve `fps.txt` ister (Blender çizimleri 30 fps).
@@ -44,7 +46,8 @@ Kuklacı (`<blender>` = `Blender -b --factory-startup -P`, karakter Duellum'un P
 ```
 <blender> blender/calibrate_rig.py -- --char <karakter.fbx> --out rig_calib.json <mocap klipleri...>   # bir kez
 <blender> blender/puppet.py -- --char <karakter.fbx> --points work/tri_x/tri.json --fps <video fps> \
-    --out work/puppet_x --sigma 1.5 --rig-calib rig_calib.json --foot-lock   # → kukla.fbx, kukla.json, kukla_pose.json
+    --out work/puppet_x --sigma 0 --rig-calib rig_calib.json --foot-lock   # → kukla.fbx, kukla.json, kukla_pose.json
+                                                                         # (üçgenleme artık kendi düzgünleştirir; ek süzgeç hatayı artırır)
     [--thrust right [--thrust-aim 0,0]]                                  # saplama katmanı: silah kolu IK, uç düz hatta
 <blender> blender/thrust_metric.py -- [--window 52,63] <klip.fbx> [...]   # saplama ölçütü: uç hattan kaç cm, bıçak kaç derece (kare 1'den sayılır)
 ./run_unity_check.sh work/puppet_x [...]                                 # oyunda doğrulama: Duellum'un kopyasında Unity ↔ Blender
@@ -62,6 +65,9 @@ Pack_SlashCombo hariç).
 Kamera açısı: 0 önden, 90 karakterin sağından tam yandan.
 
 ## Bulgular
+
+(Bu bölümdeki, "Kuklacı"daki ve "Saplama"daki gövde sayıları 13 Kas 2026 öncesi yöntemledir: `pose2d --plain`,
+`triangulate.py --plain`. Bugünkü yöntem ve sayılar "Gövde hatası" bölümünde.)
 
 29 Eyl 2026, Duellum'un Paladin karakteri (koyu zırh), 3 Mixamo klibi × 3 kamera açısı. Ortalama / medyan kemik
 açısı hatası (derece; 0 = birebir):
@@ -447,6 +453,193 @@ referanssız / video referanslı): Seedance 2.0 Mini 68 / 136 · 2.0 Fast 96 / 1
 Gemini Omni 1.1 Flash 496. Görsel: Seedream 4.7 2K 8 · GPT Image 2.5 1K 22 · Seedream 5.0 Pro 27 · 5.5 30.
 Denenmeyen ucuz fikir: tek videoda iki görüş (bölünmüş kadraj), ~142 kr.
 
+## Gövde hatası: bütçe ve düzeltme (13 Kas 2026)
+
+Soru: gövdenin videodan okunma hatası (kemik açısı hatası) nerede doğuyor ve düşürülebilir mi? Kuklacı kayıpsız
+olduğu için (gerçek eklemlerle ~1°) hata ondan önce doğuyor. Önce ölçüldü (`blender/budget.py`: hattın her aşaması
+sırayla gerçek girdiyle değiştirilir), sonra en büyük kalemler düzeltildi. Dal `govde-hatasi`.
+
+**Sonuç.** Gerçeği tam bilinen (Blender'da çizilmiş) yedi klipte, önden + yandan iki kamera, kameralar gerçeksiz
+(öz-kalibrasyon), uçtan uca; ortalama / medyan derece:
+
+| klip | üçgenleme, eski → yeni | kuklacı çıktısı (ayak kilitli), eski → yeni | ayar / sınama |
+|---|---|---|---|
+| combo (Pack_SlashCombo, dönüşlü üçlü saldırı) | 12,7 / 7,3 → 6,4 / 5,0 | 11,9 / 8,5 → 6,6 / 5,4 | ayar |
+| down (Standing Melee Attack Downward, baş üstü vuruş) | 8,2 / 5,4 → 6,3 / 4,5 | 9,3 / 6,0 → 8,1 / 5,7 | ayar |
+| stab (Stabbing, saplama) | 9,7 / 6,8 → 6,7 / 5,5 | 9,5 / 7,9 → 7,0 / 5,8 | ayar |
+| side (Attack_Side_Quick, yan vuruş) | 13,1 / 7,1 → 6,6 / 5,4 | 11,7 / 8,9 → 6,8 / 5,5 | **saklı** |
+| topheavy (Attack_Top_Heavy, baş üstü ağır vuruş) | 14,0 / 6,7 → 8,1 / 5,4 | 13,2 / 8,3 → 8,0 / 5,2 | **saklı** |
+| dodgef (Dodge_Forward_Mixamo, ileri kaçış) | 9,7 / 5,1 → 4,7 / 4,0 | 9,3 / 5,5 → 4,6 / 4,3 | **saklı** |
+| kick (Kick, tekme) | 9,0 / 5,8 → 6,8 / 5,5 | 9,2 / 7,3 → 7,5 / 6,7 | **saklı** |
+| **yedi klibin ortalaması** | **10,9 → 6,5** | **10,6 → 6,9** | |
+
+- "Eski": `pose2d --plain` + `triangulate.py --plain`, kuklacı `--sigma 1.5`. "Yeni": varsayılanlar, kuklacı `--sigma 0`.
+- Saklı klipler ayar sırasında hiç koşulmadı (üçü bu iş için yeni çizildi; ayarlar yalnız combo, down ve stab'da
+  yapıldı, sonra donduruldu). Saklı dört klipte üçgenleme 11,5 → 6,6, kuklacı çıktısı 10,9 → 6,7: ayar kliplerindeki
+  kazançla aynı, aşırı uydurma yok. En kötü tek kemik-kare 57–173° → 15–60°.
+- Dar açılı çiftte (önden + 45°): combo 14,9 → 8,6; down 8,1 → 6,0; side 15,4 → 8,6; topheavy 15,7 → 10,7; dodgef
+  5,8 → 4,1; kick 8,1 → 6,7. Üç kamera (combo, 0° + 45° + 90°): 10,8 → 5,6.
+- Saplama testinde (stab) kılıç kolu hariç gövde, kuklacı + ayak kilidi: 9,4 → 6,7 (kalkan kolunun ön kolu 19,1 → 10,3).
+- Eski YZ çifti (gerçekçi adam, önden + v3 yan; gerçek yaklaşık): 15,5 / 11,2 → 14,1 / 11,1 (en kötü 120° → 76°).
+  Orada hata hattan değil videolardan: iki YZ videosu aynı hareketi oynamıyor, "gerçek" de videoyla tam örtüşmüyor.
+  Bu yüzden YZ videosunda beklenen kazanç Blender çizimindekinden küçüktür ve gerçeksiz ölçülemez.
+
+**Tanım düzeltmesi.** 14,9° / 11,6° Blender çizimi çiftinin değil, YZ çiftinin (önden Genjutsu + v3 yan; gerçek,
+Mixamo klibinin zamana göre eşlenmiş hali, yani yaklaşık) kuklacı çıktısıdır (σ 1,5, ayak kilitli, ortalama / medyan).
+Blender çizimi çiftlerinin eski hattaki sayıları yukarıdaki "eski" sütunudur. "Bulgular"daki 0° + 90° tablosu
+30 Eyl'deki sol/sağ düzeltmesinden önceki koddandır: o düzeltmeden sonra eski kod side'da 11,3 → 13,1, combo'da
+12,3 → 12,7 veriyordu (tablo güncellenmemişti).
+
+### Hata bütçesi (eski hat)
+
+Her satır aynı iki görüşün (0° + 90°) üçgenlemesi, süzgeçsiz; yalnız girdi değişir. Ortalama / medyan derece.
+
+| aşama | combo | down | stab | side |
+|---|---|---|---|---|
+| gerçek 3D eklemler → kuklacı (kilitsiz / kilitli) | 0,9 / 1,1 | | 0,6 / 1,8 | |
+| gerçek 2D + gerçek kamera → üçgenleme | 0,0 / 0,0 | 0,0 / 0,0 | 0,0 / 0,0 | 0,0 / 0,0 |
+| gerçek 2D + öz-kalibrasyon (kamera kestiriminin payı) | 0,0 / 0,0 | 0,0 / 0,0 | 0,0 / 0,0 | 0,1 / 0,1 |
+| gerçek 2D, ikinci video %9,5 hızlı ve 0,225 s kaymış + öz-kalibrasyon (zaman eşlemesinin payı) | 1,1 / 0,6 | 0,5 / 0,2 | 0,5 / 0,2 | |
+| **Vision 2D + gerçek kamera (2D okumanın payı)** | **13,0 / 7,5** | **7,9 / 5,3** | **9,3 / 6,5** | **13,0 / 7,0** |
+| Vision 2D + öz-kalibrasyon (eski hattın tamamı) | 12,7 / 7,3 | 8,2 / 5,4 | 9,7 / 6,8 | 13,1 / 7,1 |
+| 2D'nin içi: kaba hatalar gerçekle değiştirilirse (gerçekten > 40 px / 960) | 9,4 / 6,5 | 5,0 / 4,6 | 7,9 / 6,4 | 10,0 / 6,4 |
+| sol/sağ etiketi gerçeğe göre düzeltilirse | 11,9 / 7,2 | 7,7 / 5,3 | 9,1 / 6,4 | 10,0 / 6,6 |
+| bulunamayan eklem gerçekle doldurulursa | 12,9 / 7,5 | 7,3 / 5,1 | 9,2 / 6,6 | 12,9 / 7,0 |
+| yalnız gürültü (kabasız, eklem başına ortalama kayma çıkarılmış) | 7,8 / 5,2 | 4,4 / 3,6 | 5,7 / 3,9 | 8,4 / 5,1 |
+| yalnız kayma (gerçek + Vision'ın eklem başına ortalama kayması) | 4,5 / 4,0 | 2,9 / 2,6 | 4,7 / 3,9 | 4,2 / 3,6 |
+| süzgeç, kuklacıda σ 1 / 1,5 / 2,5 kare (Vision 2D + gerçek kamera) | 11,9 / 11,9 / 12,8 | 7,5 / 7,5 / 7,8 | 8,5 / 8,4 / 8,8 | 11,1 / 11,6 / 14,2 |
+| ayak kilidinin eklediği (yeni noktalarda, ortalama) | +0,1 | +1,9 | +0,3 | +0,2 |
+
+Kemik bazında (dört klibin ortalaması, ortalama derece):
+
+| aşama | üst kol | ön kol | uyluk | baldır | omuz hattı | kalça hattı | omurga |
+|---|---|---|---|---|---|---|---|
+| gerçek 2D + öz-kalibrasyon | 0,0 | 0,1 | 0,0 | 0,0 | 0,1 | 0,0 | 0,0 |
+| Vision 2D + gerçek kamera | 12,3 | 17,5 | 6,7 | 5,1 | 10,9 | 13,8 | 2,8 |
+| Vision 2D + öz-kalibrasyon | 12,5 | 17,9 | 7,2 | 4,9 | 10,6 | 13,5 | 2,7 |
+| yalnız omuzlar Vision'dan, gerisi gerçek | 9,4 | 0,3 | 0,3 | 0,4 | 13,0 | 0,3 | 2,8 |
+| yalnız dirsekler | 16,1 | 15,6 | 0,3 | 0,3 | 0,4 | 0,4 | 0,3 |
+| yalnız bilekler | 0,9 | 17,8 | 0,7 | 0,7 | 1,1 | 1,1 | 0,5 |
+| yalnız kalçalar | 0,7 | 0,6 | 6,9 | 0,7 | 0,6 | 17,3 | 3,0 |
+| yalnız dizler | 0,1 | 0,1 | 6,2 | 6,3 | 0,1 | 0,1 | 0,2 |
+| yalnız ayak bilekleri | 0,3 | 0,3 | 0,3 | 5,3 | 0,3 | 0,3 | 0,3 |
+| kaba hatalar gerçekle değiştirilirse | 8,1 | 9,5 | 6,0 | 4,3 | 8,4 | 16,5 | 2,6 |
+| yalnız gürültü | 7,6 | 8,3 | 4,3 | 3,1 | 7,0 | 12,2 | 2,3 |
+| yalnız kayma | 3,2 | 3,7 | 3,9 | 3,6 | 3,7 | 8,4 | 0,8 |
+
+(Omurga = kalça ortası → omuz ortası; `compare.py`'nin on kemiklik ortalamasına girmez, bilgi olarak yazılır.)
+
+Okuması:
+- **Hatanın tamamı Vision'ın 2D okumasında.** Üçgenleme 0,0°, kamera kestirimi ≤ 0,1°, zaman eşlemesi 0,5–1,1°
+  (yalnız iki videonun hızı farklıysa). Kuklacının kendi kaybı ~1°.
+- 2D okumada üç kalem var. **Gürültü** (4,4–8,4°): Vision eklemi görüntüde medyan 10–14 px / 960 (~5 cm) şaşırıyor;
+  bu titreme değil, poza bağlı yavaş bir sapma, o yüzden süzgeç az kazandırıyor (en çok 1–2°) ve σ büyüyünce hızlı
+  hareketi yiyip zarar veriyor. **Kaba hatalar** (1,4–3,6°, hemen hepsi kollarda): eklem-karelerin %5–10'unda kol
+  gövdenin önünden geçerken ya da arkada kalırken nokta bambaşka yere düşüyor. **Eklem tanımı kayması** (2,9–4,7°):
+  Vision'ın "kalça"sı Mixamo'nun kalça ekleminin 5,4 cm üstünde (klip klip 4,1–6,1), "diz"i 3 cm kalçaya yakın,
+  "omuz"u 2 cm yukarıda; ama sabit kısım kadar değişken kısım da var (artık 3–6 cm).
+- En duyarlı kemikler kısa olanlar: kalça hattı (20 cm) ve omuz hattı aynı santimlik hatadan 2–3 kat çok açı üretir.
+- Ölçüm betiği hatayı gizlemiyor: bütün klip için tek dönüş + ölçek hizalaması ile hizalamasız ölçü aynı (13,0 ↔ 12,9).
+  Eksikleri: kaynağın attığı kareler sayılmıyordu (eski üçgenleme baştan 0–2 kare atıyordu), omurga ölçüde yoktu.
+
+### Düzeltme
+
+1. **Vision kırpılmış karede okur, aynasıyla birlikte** (`vision/pose2d.swift`). Model sabit boyutlu bir girdiyle
+   çalışır; kişi karede küçükse eklem kaba okunur. Önce tam karede kişi bulunur, sonra çevresi iki payla kırpılır,
+   her kırpma bir de aynalanmış okunur; dört okumanın medyanı alınır. 2D hata combo'da medyan 11,0 → 8,3 px, kaba
+   nokta 187 → 130; kişi kareyi zaten dolduruyorsa (down) kazanç yok.
+2. **Sol/sağ, bütün klip birlikte** (`triangulate.py`). Eskiden kare kare ve ilk kamera esas alınarak seçiliyordu:
+   ilk kameranın yanlış etiketi düzeltilemiyordu. Şimdi her kameranın her karede "doğru / ters" durumu bütün klip
+   için en ucuz yol olarak seçilir (Viterbi: kare başına maliyet + kareler arası geçiş maliyetinin en küçük toplamı).
+3. **Sağlam, zamanda düzgün üçgenleme.** Eskiden her eklem her karede tek başına, iki kameranın ışınlarının kesişimi
+   olarak bulunuyordu: bir kamera yanlış gördüyse sonuç yanlıştı, iki kamera göremediyse önceki kare tekrarlanıyordu.
+   Şimdi her eklemin bütün klipteki yolu birlikte çözülür: izdüşüm hatası büyük olan gözlemin ağırlığı kendiliğinden
+   düşer (sağlam ağırlık), eklem bir kareden ötekine ışınlanamaz (ivme cezası; kalça ve omuz ağır, bilek hafif),
+   kemik boyları klip boyunca sabittir ve sol = sağdır. Kopuk gözlemin yerini öteki kameranın ışını ve komşu kareler doldurur.
+4. **İkinci video kareler arasında örneklenir.** Eskiden ana videonun karesine ikinci videonun en yakın karesi
+   eşleniyordu (yarım kareye kadar kayma). Hızı farklı çiftte zaman eşlemesinin payı 1,1 → 0,6°.
+5. **Kuklacıda ek süzgeç gereksiz:** yeni noktalarda `--sigma 0` / 1,5 / 3 → combo 6,6 / 7,2 / 9,6; down 8,1 / 8,3 /
+   9,3; stab 7,0 / 7,2 / 8,2 (30 fps'te kare).
+
+Katkılar (üç ayar klibi, gerçek kamera, ortalama): eski 10,1 → yalnız yeni üçgenleme 7,6 → kırpmalı Vision ile 6,2.
+
+Yeni hatta kalan hata (bütçe, aynı satırlar; ortalama / medyan):
+
+| aşama | combo | down | stab | side |
+|---|---|---|---|---|
+| gerçek 2D + gerçek kamera (düzgünleştirmenin kendi bedeli) | 0,5 / 0,3 | 0,3 / 0,1 | 0,5 / 0,2 | 1,3 / 0,8 |
+| gerçek 2D, ikinci video farklı hızda + öz-kalibrasyon | 0,6 / 0,4 | 0,4 / 0,2 | 0,6 / 0,2 | 1,5 / 1,0 |
+| Vision 2D + gerçek kamera | 6,3 / 4,7 | 6,0 / 4,3 | 6,3 / 5,4 | 6,4 / 5,3 |
+| Vision 2D + öz-kalibrasyon (yeni hattın tamamı) | 6,4 / 5,0 | 6,3 / 4,5 | 6,7 / 5,5 | 6,6 / 5,4 |
+| kaba hatalar gerçekle değiştirilirse | 5,0 / 4,2 | 4,2 / 3,7 | 6,1 / 5,2 | 6,3 / 5,2 |
+| yalnız gürültü | 4,0 / 3,4 | 3,5 / 3,0 | 4,3 / 3,2 | 5,1 / 4,0 |
+| yalnız kayma | 3,2 / 3,0 | 3,1 / 2,7 | 4,4 / 4,4 | 3,3 / 3,0 |
+
+Kemik bazında yeni hat (Vision 2D + öz-kalibrasyon, dört klip): üst kol 7,6 · ön kol 9,0 · uyluk 5,1 · baldır 3,7 ·
+omuz hattı 5,7 · kalça hattı 8,6 · omurga 2,7 (eski: 12,5 · 17,9 · 7,2 · 4,9 · 10,6 · 13,5 · 2,7).
+
+**Bu yöntemin tabanı ve ötesi** (ölçüme dayalı):
+- Bugünkü 2D okuyucuyla taban ~4–5° (kaba hatasız ve kaymasız satır: 3,5–5,1); bugün 6,3–6,7 (öz-kalibrasyonla). Kuklacı ~1°.
+- Üçüncü kamera: combo'da 6,4 → 5,6 (−0,8°). YZ videosunda üçüncü video geçmişte tipik hatayı düşürmedi (videolar
+  birbirini tutmuyor); bu kazanç gerçek çekim ya da tutarlı görüntü içindir.
+- Kaba hataları kusursuz ayıklamak: −0,2 … −1,8°.
+- Eklem tanımı kayması, **denendi, alınmadı:** sabit 3B kayma (kalça / omuz gövde çerçevesinde, diz / dirsek / bilek
+  kemik ekseni boyunca; öteki kliplerden öğrenilip sınandı) combo 6,8 → 7,1, down 6,1 → 6,3, stab 6,2 → 5,9; yalnız
+  bacak eklemleri 6,8 → 6,8, 6,1 → 6,1, 6,2 → 5,6; omuz düzeltmesi her klipte zarar. Görüntüde (2D) kamera başına
+  kayma, öteki kliplerden: 6,3 → 5,8, 6,0 → 5,9, 6,3 → 5,5 (bacaklarda 1–2°, kollarda karışık). Kazanç küçük ve
+  kararsız; asıl engel, ölçümün zırhlı şövalye çiziminde yapılması: üretim videosundaki karakter tunikli bir adam,
+  Vision'ın onda eklemi nereye koyduğu bilinmiyor. Gerçekçi bir karakterle gerçeği bilinen bir çizim gerekir.
+- Ayak kilidi bacağa hata ekliyor (down'da arka bacağın baldırı 3,9 → 15,9°: topuğu kalkık ayağı yere düz basıyor).
+  Bilinen bedel; düzeltmesi ayak yönü verisi ister (kapsam dışı, kemik açısı yerine ayak kayması seçilmiş).
+- Başka 2D okuyucu (MediaPipe) ölçülmedi.
+- Test çizimi Vision için üretim videosundan zor olabilir (koyu zırh, düz gri fon); YZ videosunda okuma daha iyi de
+  daha kötü de olabilir, gerçeksiz bilinemiyor.
+
+### Gerileme denetimi
+
+| denetim | önce | sonra |
+|---|---|---|
+| kuklacının kaybı, gerçek eklemler (combo; kilitsiz / kilitli) | 0,9 / 1,1 | 0,9 / 1,1 (kuklacıya dokunulmadı) |
+| eski yöntem (`--plain`) teslim klibini yeniden üretiyor mu (`work/sap_puppet_aim/kukla_pose.json`) | | bit bit aynı (144 kare, kemik dönüşü farkı 0,0) |
+| YZ saplama, öz-kalibrasyon izdüşümü medyan (önden / yandan) | 4,2 / 3,8 px | 3,9 / 3,6 px |
+| kemik boyu sapması, öz-kalibrasyonda (üçgenlemeden sonra) | %4,5 | %4,2 (%0,8) |
+| kameralar arası açı | 93° | 93° |
+| uç hattan sapma / bıçak–hat açısı | 0,0 cm / 0,0° | 0,0 cm / 0,0° |
+| ayak kayması, kilitli | 0,9 cm/s | 0,6 cm/s |
+| bilek bükülmesi, vuruş penceresinde (kapı 40°) | 44° | 29° |
+| vuruş dışında tek karede uç adımı | 21 cm | 24 cm |
+| kalça ileri / kalça yüksekliği / kalça dönüşü | 109 cm / 0,83 → 0,60 m / 108° | 108 cm / 0,82 → 0,61 m / 106° |
+| uzanmada uç (kalçaya göre sağ, ileri; yerden) | 0,24, 1,73, 1,16 m | 0,26, 1,72, 1,16 m |
+| kare (30 fps) | 144 | 151 (ikinci video klibin sonuna dek kullanılıyor) |
+
+- Yeni klip `work/sap_puppet_govde/` (teslim edilen `work/sap_puppet_aim/` değişmedi; komut aynı: `--foot-lock
+  --thrust right --thrust-aim 0,0 --sigma 3 --fps 60`). Noktalar `work/sap_tri_govde/`.
+- Eski ve yeni klibin gövdesi arasındaki fark 8,6° / 6,2° (ortalama / medyan kemik yönü). Gerçek olmadığı için hangisinin
+  doğru olduğu ölçülemez; Blender testlerinde yeni yöntem her klipte daha yakın. Göz: `work/real/kukla_govde_saplama_yan.mp4`,
+  `kukla_govde_saplama_karsi.mp4` (sol eski, sağ mavimsi yeni). Yeni klip Unity'de denenmedi (dışa aktarma değişmedi).
+- Zaman eşlemesi değişti: t_yan = 1,025·t_ön − 0,133 s (eski 1,095·t − 0,225). Bu çiftte hız oranı zayıf belirleniyor:
+  epipolar hata 1,02–1,12 arasında bir vadi boyunca 4,4–5,0 px; iki eşleme vuruş anında (1,5–2 s) aynı yere düşüyor,
+  klibin başında ve sonunda 0,1–0,25 s ayrılıyor. Yeni 2D ile en küçük nokta daha belirgin (4,4'e karşı 5,0 px).
+- Yukarı yönü artık zemin düzleminden (iki ayak da düzleme giriyor, dar kenar %22); kamera ufkuyla farkı 1,4°.
+- σ 0 ile: ayak kayması 0,3 cm/s, bilek 23°, uç adımı 31 cm (saplama katmanının ucu σ 3'te daha düzgün).
+
+Yeni kod bağımsız bir incelemeden geçti: eski yolda (`--plain`) ve yeni çekirdeğin matematiğinde hata bulunmadı; dört
+kenar durumu düzeltildi (komşu iki karede sol/sağ etiketi farklıysa araları karıştırılmaz, PNG olmayan karede ve üç
+kareden kısa ortak aralıkta açık hata, `fps.txt` yoksa gerçeğin kare hızı). Saplama noktaları düzeltmeden sonra bit
+bit aynı; combo 6,6 → 6,4.
+
+### Bulunan kod hataları
+
+| yer (13556c6) | hata | ölçülen etki | durum |
+|---|---|---|---|
+| `triangulate.py:72` | sol/sağ seçiminde ilk kamera hep doğru sayılıyor, seçim kare kare; ilk kameranın yanlış etiketi düzeltilemez | bu kural 30 Eyl'de girince side 11,3 → 13,1, combo 12,3 → 12,7 (README tablosu eski kaldı); kusursuz etiketle side 13,0 → 10,0 | Viterbi, bütün kameralar |
+| `triangulate.py:88` | iki kameranın göremediği eklem önceki karede donuyor; ilk karelerde eklem eksikse kare atılıyor (`:89`) ve ölçüme girmiyor | kaba hata payının parçası (1,4–3,6°); down'da 69 kareden 67'si ölçülüyordu | ışın + süreklilik; kare atılmaz |
+| `triangulate.py:33–35`, `selfcal.py:214` | ikinci videodan en yakın kare alınıyor (yarım kareye dek kayma); `keys` dosya → kare sözlüğü olduğu için ikinci video yavaşken (a·fps_B / fps_A < 1) aynı kareye düşen iki ana kareden biri gözlemsiz kalıyor | gerçek 2D'de 0,5–1,1° (a = 1,095); yinelenen kare mevcut koşularda oluşmadı | kareler arası örnekleme |
+| `triangulate.py:53, 60` | kare olmayan görüntüde izdüşüm hatasının y bileşeni yükseklik biriminde (saplama videoları 1112×834 ve 1280×720): düşey hata %25–44 hafif tartılıyor | ayrıca ölçülmedi (kare olmayan gerçekli test yok) | en-boy oranı uygulanıyor |
+| `README.md` "Bulgular" | 0° + 90° tablosu sol/sağ düzeltmesinden önceki kodun sayıları | side 11,3 ↔ 13,1 | not düşüldü |
+| `compare.py` | hata bulunmadı; kaynağın attığı kare ölçüye girmiyor, omurga ölçülmüyordu | hizalamanın gizlediği hata 0,1° | omurga ve hizalamasız ölçü `report*.json`'da |
+| `pose2d.swift:39` | karede birden çok insan varsa Vision'ın ilk verdiği alınır | tek kişilik videolarda etkisiz | dokunulmadı |
+
 ## Yol haritası (12 Kas 2026)
 
 Kullanıcı kararları (12 Kas 2026): önce hibrit saplama; asıl kliplerin hareket kaynağı YZ videosu (Dreamina), gerçek
@@ -466,6 +659,9 @@ Sırada olmayanlar ve nedeni:
   telefon için el çırpma ya da geniş arama), dikey video ve 60 fps denenmedi.
 - **Yalnız hareket önceliği (bıçak takibini kuralla düzeltmek):** saplamada katman zaten kuralı uyguluyor. Savuruş
   düzlemi 4. adımda aynı kalıpla gelir.
+- **Gövde hatasında sıradaki adımlar** ("Gövde hatası" bölümü): üçüncü kamera −0,8° (yalnız tutarlı görüntüde);
+  gerçekçi karakterle gerçeği bilinen çizim (eklem tanımı kayması ve YZ videosuna daha yakın bir test); başka 2D
+  okuyucu (ölçülmedi). Hiçbiri bugünkü saplama klibine şart değil.
 - **Tek video + daha iyi derinlik:** tek kamera 19–35°; ticari kullanıma açık yeni bir kaldırıcı ölçülmedi
   (MediaPipe denenebilir). Getirisi belirsiz, en sonda.
 - **Dürüst sınır:** yalnız saplama için Kukla şart değil; Duellum mızrak dürtmesini elle kurulmuş gövde + IK ile

@@ -28,5 +28,15 @@ Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellu
   Kare pencereleri (`--window`, `thrust.frames`) her araçta 1'den sayılır.
 - Mixamo klipleri gövdeyi döndürebilir (Standing Melee Attack Downward ~100°). Kamera açısı klip ortalamasına göre verilir, yine de bazı kareler arkadan görünür.
 
+- Gövde noktaları (13 Kas 2026): `vision/pose2d` varsayılan olarak kırpma + ayna ile okur, `triangulate.py` bütün klibi
+  birlikte çözer (sağlam ağırlık, ivme cezası, kemik boyu). Eski sayıları yeniden üretmek için ikisine de `--plain`.
+  Yeni noktalarla kuklacıda `--sigma 0`: ek süzgeç hatayı artırır (σ 3'te +2–3°). Ayrıntı README "Gövde hatası".
+- Test çizimi zırhlı şövalye, üretim videosu tunikli adam: şövalyede ölçülen eklem kayması (kalça 5 cm yukarıda vb.)
+  adama taşınmaz; o düzeltme bilerek alınmadı.
+- Vision, `CGImage.cropping(to:)` ile kırpılmış görüntüde çöker (SIGBUS); kırpmayı yeni bir `CGContext`'e çiz (pose2d.swift `redraw`).
+- Öz-kalibrasyonun hız oranı (a) tek hamlelik kısa klipte zayıf belirlenir (saplama çifti: 1,02–1,12 arası vadi);
+  2D okuma değişince a da değişebilir. İç tutarlılık sayılarına (izdüşüm, kemik boyu) bak, a'nın kendisine değil.
+- `work/gh/` gövde hatası işinin ara koşuları (bütçe, uçtan uca eski/yeni, yeni okuyucuyla görüş kopyaları `work/gh/v/`).
+
 ## İletişim
 Türkçe. Kullanıcının game dev tecrübesi yok: yeni kavramı bir cümleyle açıkla. Önemli kararları seçenekli sor (artı/eksi ve bir "Önerilen").

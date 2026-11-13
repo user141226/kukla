@@ -93,5 +93,18 @@ report = "\n".join(lines)
 print(report)
 tag = (f"_{SRC}" if SRC != 'vision' else "") + (f"_s{SIGMA:g}" if SIGMA else "")
 (DIR / f'report{tag}.txt').write_text(report + "\n")
+# Makine için aynı sayılar (budget.py okur). Ek bilgi, ortalamaya GİRMEZ: omurga (kalça ortası → omuz ortası) ve
+# hizalamasız ölçü (R = birim; yalnız noktalar gerçeğin dünyasındaysa, yani gerçek kameralarla üçgenlemede anlamlı:
+# tek dönüş + ölçek hizalaması hatayı gizliyor mu, onu gösterir).
+def ang(a, g): return np.degrees(np.arccos(np.clip((unit(a) * unit(g)).sum(-1), -1, 1)))
+sp = lambda X: (X[:, IX['leftShoulder']] + X[:, IX['rightShoulder']] - X[:, IX['leftHip']] - X[:, IX['rightHip']]) / 2
+RAW = np.array([ang(V[:, IX[b]] - V[:, IX[a]], G[:, IX[b]] - G[:, IX[a]]) for _, a, b in BONES]).T
+json.dump({'mean': float(ANG.mean()), 'median': float(np.median(ANG)), 'max': float(ANG.max()), 'frames': len(G),
+           'bones': {n: [float(ANG[:, k].mean()), float(np.median(ANG[:, k]))] for k, (n, _, _) in enumerate(BONES)},
+           'spine': [float(ang(sp(A), sp(G)).mean()), float(np.median(ang(sp(A), sp(G))))],
+           'align_rot_deg': float(np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1)))),
+           'noalign_mean': float(RAW.mean()), 'noalign_median': float(np.median(RAW)),
+           'pos_cm': float(E.mean() * 100)}, open(DIR / f'report{tag}.json', 'w'), indent=1)
+np.save(DIR / f'ang{tag}.npy', ANG)
 np.save(DIR / f'aligned{tag}.npy', A)
 np.save(DIR / 'truth.npy', G)
