@@ -46,9 +46,9 @@ Kuklacı (`<blender>` = `Blender -b --factory-startup -P`, karakter Duellum'un P
 <blender> blender/puppet.py -- --char <karakter.fbx> --points work/tri_x/tri.json --fps <video fps> \
     --out work/puppet_x --sigma 1.5 --rig-calib rig_calib.json --foot-lock   # → kukla.fbx, kukla.json, kukla_pose.json
     [--thrust right [--thrust-aim 0,0]]                                  # saplama katmanı: silah kolu IK, uç düz hatta
-<blender> blender/thrust_metric.py -- <klip.fbx> [...]                   # saplama ölçütü: uç hattan kaç cm, bıçak kaç derece
+<blender> blender/thrust_metric.py -- [--window 52,63] <klip.fbx> [...]   # saplama ölçütü: uç hattan kaç cm, bıçak kaç derece (kare 1'den sayılır)
 ./run_unity_check.sh work/puppet_x [...]                                 # oyunda doğrulama: Duellum'un kopyasında Unity ↔ Blender
-<bpy> blender/footslide.py work/puppet_x                                 # ayak kayması (gerçek + fps.txt gerekir)
+<bpy> blender/footslide.py work/puppet_x                                 # ayak kayması (gerçek yoksa kendi basışında; fps: fps.txt ya da puppet.json)
 vision/blade2d <kareler> <çıktı.json> sag:300 sol:120                  # renkli bıçak çizgisi (ton derece)
 <bpy> blender/blade3d.py work/x work/<a> work/<b> [--cams selfcal.json --tri tri.json]   # bıçak yönü 3D
 <bpy> blender/compare.py work/puppet_x 0 kukla                           # kemik yönü (gerçek varsa)
@@ -413,6 +413,31 @@ oyundaki şövalyede (TestArena, `Player_GreyBox`, oyunun kendi kılıcı) 30 fp
   İlk görünüşün ilk karesi yine de bozuk çıkabiliyor (gövde ~1 m aşağıda); kontak sayfasına alınmadı.
 - Bu, klibin çıplak hali: oyunun durum makinesi, geçişleri, iki el IK'sı ve kalkan tutuşu devrede değil. Onlar
   Duellum'un işi (5. adım).
+
+### Kod incelemesi (13 Kas 2026)
+
+`saplama-hibrit` dalında değişen kod (9 dosya, 577 satır) hata için okundu; her bulgu önce ölçümle sınandı, sonra
+düzeltildi. Teslim edilen klip (`work/sap_puppet_aim`) ve dört eski koşu (yürüyüş, gerçek eklemler, Stabbing hibrit,
+bıçak YZ) düzeltmeden sonra bit bit aynı (kemik dönüşü farkı 0,0); yani bugüne kadar yazılan sayılar değişmedi.
+
+| Bulgu | Ölçüm (önce → sonra) |
+|---|---|
+| Bilek sınırı (50°) pencere kenarında tek karede açılıyordu; uç adımı ölçüsü de tam o kenarı dışarıda bırakıyordu | nişan 25° yukarı: kenarda uç 96 → 1 cm (ölçü 49 diyordu); nişan 30° yana: 125 → 12 cm. Nişan 0,0 (teslim klibi): 15 → 15 cm, etkilenmiyordu |
+| Dikeye yakın saplamada klibin yönü tanımsız (sıfıra bölme) | yatay payı 0,35'in altındaysa klip döndürülmez, satır yazar |
+| Bir kareden kısa vuruş penceresi ölçümde çöküyordu | açık hata mesajı, çıkış 1 |
+| `--window` `thrust_metric.py`'de 0'dan, `unity_compare.py`'de 1'den sayılıyordu | ikisi de 1'den (`puppet.json` `thrust.frames` ile aynı) |
+| Ayak kayması: gerçek ve `fps.txt` yoksa fps sessizce 30 sayılıyordu (60 fps videoda kayma yarısı çıkar) | `puppet.json`'dan okur; o da yoksa hata verir |
+| Yukarı yönü, nokta dosyasının yanındaki `selfcal.json` kime ait olduğuna bakılmadan alınıyordu | `triangulate.py` kameraların kimliğini `tri.json`'a yazar; uymuyorsa kamera ufku kullanılmaz, satır yazar |
+| Unity kopyası bir kez alınıyor, bayatlığı denetlenmiyordu | her koşuda Duellum'la karşılaştırılır, değişen dosya kopyaya alınır (dünkü doğrulamada `Assets` farkı 0'dı) |
+
+Yeni çıktı: kuklacı pencerede bilek 50°'yi aşarsa `KUKLA saplama UYARI` yazar ve bileğin bir karede en çok kaç
+derece döndüğünü raporlar (teslim klibinde 21°). Nişanı videodaki koldan uzağa çevirmek hâlâ geçerli klip vermez
+(25° yukarıda bilek 109°); düzeltme yalnız sıçramayı kaldırır ve durumu görünür kılar.
+
+Bilerek dokunulmayanlar: vuruş penceresini bulma ve hat ölçümü üç dosyada ayrı yazılı (kendi bulduğu pencere
+`thrust_metric.py`'de 54–63, kuklacıda 52–63); 50° bilek sınırı bir yama (asıl neden: hazırlıkta bıçak son hatta
+zorlanıyor); kolun üç eklemi için iskelet iki kez çözülüyor. Üçü de yeniden düzenleme ister, bir klibe hizmet
+ettiğinde yapılır.
 
 **Dreamina (13 Kas 2026).** Eski hesapta VIP kapanmış: VIP'siz yalnız Seedance 1.0 Pro Fast 720p (5 s 95 kr, video
 referansı almaz) ve Seedream 2K görseller açık. Komut satırı yeni VIP hesaba bağlandı (eski hesabın tuvallerine

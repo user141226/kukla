@@ -3,7 +3,7 @@
 # şövalyede örnekler ve Blender'daki kliple karşılaştırır. Asıl Duellum klasörüne yazmaz.
 #   ./run_unity_check.sh <kukla klasörü: kukla.fbx (+ puppet.json)> [...]
 # Çıktı: work/unity_mirror/Duellum/KuklaVerify/ (json + png), rapor ekrana. Kopya yoksa oluşturulur (anında, disk
-# yemez); Duellum'un kodu değiştiyse work/unity_mirror'ı silip yeniden koş.
+# yemez); varsa Duellum'da değişen dosyalar her koşuda kopyaya alınır.
 set -e
 cd "$(dirname "$0")"
 DUELLUM=${DUELLUM:-../duellum}
@@ -11,7 +11,17 @@ UNITY=${UNITY:-/Applications/Unity/Hub/Editor/$(sed -n 's/^m_EditorVersion: //p'
 BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 BPY=/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13
 M=work/unity_mirror/Duellum
-if [ ! -d $M ]; then mkdir -p work/unity_mirror; cp -Rc $DUELLUM/Duellum $M; rm -rf $M/Temp; echo "KUKLA unity: kopya oluşturuldu → $M"; fi
+if [ ! -d $M ]; then mkdir -p work/unity_mirror; cp -Rc $DUELLUM/Duellum $M; rm -rf $M/Temp; echo "KUKLA unity: kopya oluşturuldu → $M"
+else   # kopya bayatlamasın: Duellum'da değişen dosyalar her koşuda kopyaya alınır (yalnız Duellum'dan okunur, kopyaya yazılır)
+  X=(--exclude Kukla --exclude Kukla.meta --exclude 'KuklaVerifyRun.cs*')
+  for p in Assets Packages ProjectSettings; do
+    n=$(diff -rq -x Kukla -x Kukla.meta -x 'KuklaVerifyRun.cs*' $DUELLUM/Duellum/$p $M/$p 2>/dev/null | wc -l | tr -d ' ')
+    [ "$n" = 0 ] && continue
+    rsync -ac --delete $X $DUELLUM/Duellum/$p/ $M/$p/
+    # ProjectSettings'i Unity her başsız koşuda kopyada yeniden yazar (QualitySettings); o fark haber değildir
+    [ $p = ProjectSettings ] || echo "KUKLA unity: kopyada $p içinde $n dosya Duellum'dan farklıydı, güncellendi"
+  done
+fi
 A=$M/Assets/_Project/Art/Animations/Kukla
 rm -rf $A $A.meta $M/KuklaVerify; mkdir -p $A
 cp unity/KuklaVerifyRun.cs $M/Assets/_Project/Scripts/Editor/KuklaVerifyRun.cs

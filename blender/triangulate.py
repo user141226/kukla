@@ -13,14 +13,14 @@ olan birleşim seçilir (yanlış etiketli kamera ötekilerle çelişir). Bütü
 izdüşüm hatası iki seçeneği ayıramaz (ayna); o zaman önceki kareye yakın olan seçilir (süreklilik).
 Çıktı: <çıktı klasörü>/tri.json (compare.py biçimi; kaynak adı 'tri') + truth.json kopyası.
 """
-import json, sys, shutil
+import json, sys, shutil, hashlib
 import numpy as np
 from pathlib import Path
 
 ARGS = sys.argv[1:]
-CAMS = None
+CAMS = CAMS_ID = None
 if '--cams' in ARGS:
-    i = ARGS.index('--cams'); CAMS = json.load(open(ARGS[i + 1])); del ARGS[i:i + 2]
+    i = ARGS.index('--cams'); CAMS = json.load(open(ARGS[i + 1])); CAMS_ID = hashlib.sha1(open(ARGS[i + 1], 'rb').read()).hexdigest(); del ARGS[i:i + 2]
 OUT = Path(ARGS[0]); OUT.mkdir(parents=True, exist_ok=True)
 DIRS = [Path(d) for d in ARGS[1:]]
 JOINTS = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow', 'rightWrist',
@@ -92,7 +92,7 @@ for key, file in order:
     for j, x in J.items():
         m = np.eye(4); m[:3, 3] = x; joints[j] = {'pos': m.T.flatten().tolist()}
     frames.append({'file': file, 'cameraOrigin': np.eye(4).flatten().tolist(), 'joints': joints})
-json.dump({'frames': frames}, open(OUT / 'tri.json', 'w'))
+json.dump({'frames': frames, 'cams': CAMS_ID or 'truth'}, open(OUT / 'tri.json', 'w'))   # hangi kameralarla (dosyanın sha1'i): kuklacı yukarı yönü için bakar
 used = np.array(used)
 print(f"KUKLA tri: {len(frames)} kare, {len(DIRS)} kamera; sol/sağ düzeltilen kamera-kare {swaps}, "
       f"iki kameranın göremediği eklem-kare {int((~used).sum())}")

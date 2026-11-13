@@ -4,7 +4,8 @@
 
 Kılıç Duellum'un tutuşuyla ele bağlı sayılır: bıçak ekseni el → orta parmak kökü, uç = el + eksen × --blade (metre;
 kılıç 0,03 + 1,10). Vuruş penceresi kuklacınınkiyle aynı kuralla bulunur: omuz–bilek uzaklığının (kolun uzanışı) en
-hızlı arttığı an çevresinde artmayı sürdürdüğü kareler; --window ile verilebilir (klibin ilk karesi 0).
+hızlı arttığı an çevresinde artmayı sürdürdüğü kareler; --window ile verilebilir (klibin ilk karesi 1: puppet.json
+'thrust.frames' ve unity_compare.py ile aynı sayım).
 Ölçüler, pencere içinde:
   - ucun en iyi oturan doğrudan sapması (cm, rms / en çok): saplamada birkaç cm, savuruşta onlarca cm
   - bıçağın o doğruyla açısı (derece, ortalama / en çok): saplamada 0'a yakın (bıçak gittiği yöne bakar)
@@ -21,7 +22,7 @@ def opt(k, d=None):
     if k not in A: return d
     i = A.index(k); v = A[i + 1]; del A[i:i + 2]; return v
 SIDE = opt('--side', 'right').capitalize(); BLADE = float(opt('--blade', 1.13))
-WINDOW = [int(v) for v in opt('--window').split(',')] if '--window' in A else None
+WINDOW = [int(v) - 1 for v in opt('--window').split(',')] if '--window' in A else None
 def unit(v): return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 def measure(path):
@@ -48,14 +49,14 @@ def measure(path):
     dev = np.linalg.norm((seg - c) - np.outer((seg - c) @ ax, ax), axis=1) * 100
     ang = np.degrees(np.arccos(np.clip(d[a:b + 1] @ ax, -1, 1))); step = np.linalg.norm(np.diff(seg, axis=0), axis=1)
     hs = hand[a:b + 1]; hdir = unit(hs[-1] - hs[0]); hdir_h = unit(hdir * [1, 1, 0])   # elin gidiş yönü (yatayda): klibin "ileri"si
-    r = {'clip': Path(path).name, 'frames': len(R), 'fps': fps, 'window': [a, b],
+    r = {'clip': Path(path).name, 'frames': len(R), 'fps': fps, 'window': [a + 1, b + 1],
          'tip_dev_rms_cm': float(np.sqrt((dev ** 2).mean())), 'tip_dev_max_cm': float(dev.max()),
          'blade_vs_line_deg': [float(ang.mean()), float(ang.max())], 'tip_path_m': float(step.sum()),
          'tip_peak_ms': float(step.max() * fps), 'hand_travel_m': float(np.linalg.norm(hs[-1] - hs[0])),
          'hand_elev_deg': float(np.degrees(np.arcsin(hdir[2]))),
          'hips_forward_cm': float((hips[b] - hips[a]) @ hdir_h * 100),
          'tip_reach_m': [float((tip[b] - hips[b]) @ hdir_h), float(tip[b][2])]}
-    print(f"KUKLA saplama ölçüm (klip) {r['clip']}: pencere kare {a}–{b} / {len(R)}; uç hattan sapma rms {r['tip_dev_rms_cm']:.1f} cm, en çok "
+    print(f"KUKLA saplama ölçüm (klip) {r['clip']}: pencere kare {a + 1}–{b + 1} / {len(R)}; uç hattan sapma rms {r['tip_dev_rms_cm']:.1f} cm, en çok "
           f"{r['tip_dev_max_cm']:.1f} cm; bıçak–hat açısı ort {ang.mean():.1f}° en çok {ang.max():.1f}°; uç yolu {r['tip_path_m']:.2f} m, tepe hız "
           f"{r['tip_peak_ms']:.1f} m/s; el yolu {r['hand_travel_m'] * 100:.0f} cm (yükseliş {r['hand_elev_deg']:.0f}°); kalça ileri "
           f"{r['hips_forward_cm']:.0f} cm; uzanmada uç kalçadan {r['tip_reach_m'][0]:.2f} m ileride, yerden {r['tip_reach_m'][1]:.2f} m", flush=True)

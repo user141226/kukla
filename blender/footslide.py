@@ -19,7 +19,10 @@ HAS_TRUTH = (DIR / 'truth.json').exists()                # gerçek yoksa (dış 
 src_frames = json.load(open(DIR / f'{SRC}.json'))['frames']
 src = {f['file']: f for f in src_frames}
 truth = json.load(open(DIR / 'truth.json')) if HAS_TRUTH else {'frames': [{'file': f['file'], 'joints': {j: f['joints'][j]['pos'][12:15] for j in ('leftAnkle', 'rightAnkle')}} for f in src_frames]}
-fps = float(open(DIR / 'fps.txt').read()) if (DIR / 'fps.txt').exists() else float(truth.get('fps', 30))
+if (DIR / 'fps.txt').exists(): fps = float(open(DIR / 'fps.txt').read())
+elif HAS_TRUTH: fps = float(truth.get('fps', 30))
+elif (DIR / 'puppet.json').exists(): fps = float(json.load(open(DIR / 'puppet.json'))['fps'])   # kukla.json kaynak videonun hızındadır
+else: sys.exit(f'KUKLA ayak kayması: {DIR} içinde fps bilinmiyor (fps.txt, truth.json ya da puppet.json yok)')
 
 files, G, S = [], [], []
 for fr in truth['frames']:

@@ -24,6 +24,8 @@ Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellu
 - `kukla.fbx` Duellum'un klip hattına kaynak olamaz (geri yüklenince kemik eksenleri farklı); kaynak `kukla_pose.json`.
 - Unity'de Kukla klibi kök poza gömülü alınmalı (dönüş, Y, XZ; aslına göre). Kılıcın bugünkü klip ayarıyla hamle ve
   kalça dönüşü silinir, saplama hattı yana savrulur. Her yeni klip `./run_unity_check.sh` ile oyundaki şövalyede ölçülür.
+- `--thrust-aim` hattı videodaki kolun yönünden uzağa çevirirse bilek kırılır; kuklacı `KUKLA saplama UYARI` yazar, satırı oku.
+  Kare pencereleri (`--window`, `thrust.frames`) her araçta 1'den sayılır.
 - Mixamo klipleri gövdeyi döndürebilir (Standing Melee Attack Downward ~100°). Kamera açısı klip ortalamasına göre verilir, yine de bazı kareler arkadan görünür.
 
 ## İletişim
