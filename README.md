@@ -381,6 +381,8 @@ geçti. Doğru cevap yok; ölçüler iç tutarlılık ve saplama ölçütü.
 - Ayaklar tek doğrultuda gezdiği için (dar kenar bacak boyunun %2'si) yukarı yönü kameraların ufkundan alındı.
 - Gerçek olmadığı için gövdenin kemik açısı hatası bilinmiyor; Blender testindeki 9,4° burada ölçülemez. Kullanıcı
   onayı (yan yana çizim) ve oyunda doğrulama bekliyor.
+- **Teslim klibi değişti (kullanıcı kararı, 13 Kas 2026):** Duellum'a `work/sap_puppet_govde/` gider (yeni gövde yöntemi;
+  "Gövde hatası → Gerileme denetimi"). Aşağıdaki `work/sap_puppet_aim/` ilk teslimdir, yedek olarak duruyor.
 - Çıktı: `work/sap_puppet_aim/` (`kukla_pose.json`, `kukla.fbx`; 144 kare, 4,8 s). Göz:
   `work/real/kukla_yz_saplama_yan.mp4`, `kukla_yz_saplama_karsi.mp4` (sol: kol videodaki gibi; sağ, mavimsi: hibrit).
 - `footslide.py` artık gerçek yokken de çalışır (kaynağın kendi basma kareleri).
@@ -612,6 +614,10 @@ omuz hattı 5,7 · kalça hattı 8,6 · omurga 2,7 (eski: 12,5 · 17,9 · 7,2 ·
 | uzanmada uç (kalçaya göre sağ, ileri; yerden) | 0,24, 1,73, 1,16 m | 0,26, 1,72, 1,16 m |
 | kare (30 fps) | 144 | 151 (ikinci video klibin sonuna dek kullanılıyor) |
 
+- **Kullanıcı kararı (13 Kas 2026): Duellum'a yeni klip gider.** Kaynak `work/sap_puppet_govde/kukla_pose.json` (151 kare,
+  30 fps, 5,0 s). Vuruş penceresi 1,77–2,12 s = kare 54–64 (eski 52–63); hatta giriş 1 s, hat 2,68 s'ye dek, çıkış 0,5 s;
+  uzanmada uç kalçadan 1,72 m ileride, yerden 1,16 m; tepe uç hızı 5,0 m/s; klip saplama yönüne 51° çevrili. İçe alma
+  ayarı aynı (kök poza gömülü). Eski klip `work/sap_puppet_aim/` yedek.
 - Yeni klip `work/sap_puppet_govde/` (teslim edilen `work/sap_puppet_aim/` değişmedi; komut aynı: `--foot-lock
   --thrust right --thrust-aim 0,0 --sigma 3 --fps 60`). Noktalar `work/sap_tri_govde/`.
 - Eski ve yeni klibin gövdesi arasındaki fark 8,6° / 6,2° (ortalama / medyan kemik yönü). Gerçek olmadığı için hangisinin
@@ -657,7 +663,7 @@ Kullanıcı kararları (12 Kas 2026): önce hibrit saplama; asıl kliplerin hare
 | 2 | Oyunda doğrulama: hibrit klip Duellum'un bir kopyasında (APFS klon) Humanoid'e girer, oyundaki kemikler kaydedilir | Blender ↔ Unity uç yüksekliği ±2 cm; uç hattan ≤ 3 cm; vuruş dışında uç sıçraması yok (Blender'dakini aşmaz); ayak kayması ≤ 5 cm/s | **yapıldı (13 Kas):** 0,0 cm; 0,0 cm; 21 cm (Blender 21); 0,8 cm/s; kök poza gömülü olmak şartıyla |
 | 3 | YZ saplama videosu: önden + saniye saniye prompt'la yandan (hamle adımı, kalça ve omuz dönüşü); hibritten geçer | gerçek yok, iç tutarlılık: öz-kalibrasyon izdüşümü medyan ≤ 6 px / 960, kemik boyu sapması ≤ %8, kameralar arası 45–100°; kilitli ayak kayması ≤ 5 cm/s; saplama: uç ≤ 2 cm, bilek ≤ 40°, kalça ileri ≥ 30 cm; yan yana çizimde kullanıcı onayı | **ilk çift yapıldı (13 Kas, 404 kr):** 3,6 / 2,9 px; %4,5; 93°; 0,9 cm/s; 0,0 cm; kalça 109 cm. Açık: bilek 44° (kapı 40°), kullanıcı onayı |
 | 4 | Akış klipleri: zincirin üç vuruşu tek videoda; savuruşta kural "bıçak bir düzlemde" (saplamadaki hat gibi) | bıçağın düzlemden sapması ≤ 5 cm rms; geçişte el sıçraması ≤ 15 cm / kare; savuruşta uç hızı ≥ 20 m/s | 3'ten sonra |
-| 5 | Duellum'a teslim: `load_pose` ile kaynak, zamanlama ve temas karesi Duellum hattında, telefonda eski / yeni | Duellum'un kendi kapıları (temas ≤ 1 kare, telefonda his) | Duellum oturumunda |
+| 5 | Duellum'a teslim: `load_pose` ile kaynak, zamanlama ve temas karesi Duellum hattında, telefonda eski / yeni | Duellum'un kendi kapıları (temas ≤ 1 kare, telefonda his) | Duellum oturumunda; kaynak klip `work/sap_puppet_govde/` (13 Kas kararı) |
 
 Sırada olmayanlar ve nedeni:
 - **Gerçek çekim (iki telefon):** ölçülen en iyi yol (tutarlı görüntüde gövde 9°, bıçak 2,6°), ama kullanıcı YZ'yi
