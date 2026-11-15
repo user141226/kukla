@@ -1,0 +1,9 @@
+Photorealistic photo, full-body shot, wide frame. The same man as in {{node:node_07ea0pxvtf}} (same face, same short dark hair, same off-white linen tunic, brown leather belt, dark brown trousers and leather boots, the same wooden practice long axe held in both hands) stands in exactly the same ready stance at the same moment, but now he is photographed by a SECOND camera that stands at his RIGHT side, 90 degrees away from the camera of {{node:node_07ea0pxvtf}}.
+
+VIEW: pure side profile. His body and his face point toward the RIGHT edge of the frame. His right shoulder and right arm are closest to the camera. We do not see his face from the front.
+
+FRAMING: he stands in the LEFT third of the frame. The right two thirds of the frame are empty floor and wall: room for him to step toward the right edge. His whole body is in the frame and he is small: his head is 45 percent down from the top edge, his feet are 78 percent down. There is a wide band of empty wall above his head, room for the long axe to rise high above him. Camera at chest height, about six meters away, level horizon.
+
+POSE, as seen from this side: fighting stance facing the right edge. His left foot is forward (nearer to the right edge), his right foot is back, feet wide apart, knees slightly bent. Both hands grip the lower part of the wooden pole close together in front of his belt, the right hand just above the left hand. The pole points up and slightly toward the right edge, and the flat wooden axe blade is beside his right shoulder at head height, on the near side.
+
+Plain neutral gray studio wall, flat gray-brown floor, soft even daylight, sharp focus. No armor, no helmet, no shield, no metal, no other people, no text.

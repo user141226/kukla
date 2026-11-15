@@ -387,6 +387,48 @@ geçti. Doğru cevap yok; ölçüler iç tutarlılık ve saplama ölçütü.
   `work/real/kukla_yz_saplama_yan.mp4`, `kukla_yz_saplama_karsi.mp4` (sol: kol videodaki gibi; sağ, mavimsi: hibrit).
 - `footslide.py` artık gerçek yokken de çalışır (kaynağın kendi basma kareleri).
 
+## YZ balta yarması videosu (15 Kas 2026)
+
+Duellum'un savaş baltası zincir bitiricisi "alttan yukarı yarma" (kullanıcı seçimi; Mixamo Great Sword paketinde yok, mocap
+denemesi sağ hızlı vuruşla aynı düzlemde okundu). Kullanıcı kararı: Dreamina, Seedance 2.5 ("bütçe sıkıntısı yok").
+
+**Tarif ve fiyat** (tuval "Balta alttan yukari yarma", iş kaydı `work/real/dreamina_job_balta.json`, prompt'lar `prompts/balta_*`):
+
+| adım | model | kredi | sonuç |
+|---|---|---|---|
+| önden başlangıç karesi | GPT Image 2.5, 4:3 1K | 22 | iki elde tahta balta, adam küçük, üstte boşluk |
+| önden video, 5 s | **Seedance 2.5** 720p, first_last_frame | 555 | hareket yazıldığı gibi; sabit kamera; 301 / 301 kare |
+| yandan başlangıç karesi | GPT Image 2.5, 16:9 1K | 22 | yan profil, sol üçte birde |
+| yandan video, 5 s | Seedance 2.5 720p, m2v (kare + önden video) | 1.110 | **kullanılamadı:** kamera yanda kaldı ama kadraj yakınlaştı, ayaklar kadraj dışı (ayak bileği 0 / 301); m2v'de başlangıç karesi ilk kare değil, referans |
+| yandan video v2, 5 s | Seedance 2.0 Fast 720p, m2v + kadraj kuralı | 240 | bütün gövde kadrajda, ayaklar 301 / 301 |
+
+Toplam 1.949 kredi. Video üretimi ~3 dakika sürdü (30 Eyl'de ~1 saatti).
+
+**Dersler:**
+- Seedance 2.5 saniye saniye prompt'la önden videoda hareketi ve zamanları tutturdu (çöküş 0,4–0,9 s, tutuş 1,5 s'ye kadar, adım
+  1,75–2,1 s, yarma 2,0–2,2 s, baş üstünde tutuş 4,0 s'ye kadar, toparlanma 4,6 s).
+- 2.5 m2v yandan kamerayı tuttu (30 Eyl'deki "önden çekiyor" sonucu saniye saniye prompt'tan önceydi), ama kadrajı korumadı.
+  İkinci kamera için bugün güvenilir yol hâlâ 2.0 Fast m2v; prompt'a "bütün gövde, ayaklar dahil, her an kadrajda; kamera
+  yaklaşmaz" paragrafı eklendi (`balta_yan_video_v2.txt`).
+- Önden video 2.5, yandan video 2.0 Fast olunca da çift tutarlı çıktı.
+
+**Sonuç, kapılara göre** (`work/balta_front`, `work/balta_side2`, `work/balta_tri`, `work/balta_puppet`):
+
+| ölçü | kapı | sonuç |
+|---|---|---|
+| Apple 2D'nin insanı bulduğu kare | | 301 / 301, iki videoda da |
+| öz-kalibrasyon izdüşümü, medyan | ≤ 6 px / 960 | 5,4 px / 1112 ve 4,7 px / 1280 (960'a göre 4,7 ve 3,5) |
+| kemik boyu sapması, medyan | ≤ %8 | %3,8 |
+| kameralar arası açı | 45–100° | 81° |
+| zaman eşlemesi | | t_yan = 1,015·t_ön − 0,033 s |
+| ayak kayması, kilitli | ≤ 5 cm/s | 1,2 (medyan 0,0) |
+
+- Hareketin kendisi (kuklada): çöküşte kalça 0,85 → 0,65 m, göğüs 55° sağa sarılır; sağ ayak ~1,1 m öne geçer, adım 39° sola
+  çapraz, kalça 70° sola döner; bilekler 0,75 → 1,53 m.
+- Silah katmanı Kukla'da değil Duellum'da kuruldu (`ArtSource/axe_tools/build_axe.py` `bake_axe`): sağ bilek videodaki yerinde,
+  sapın yönü dikey orta düzlemde kuralla döner, sol el sapta. Kukla'nın teslimi katmansız gövde klibi: `work/balta_puppet/kukla_pose.json`
+  (150 kare, 30 fps).
+
 ## Oyunda doğrulama (13 Kas 2026)
 
 Kukla klibi ilk kez Unity'de: `./run_unity_check.sh work/sap_puppet_aim`. Betik Duellum'u APFS klonuyla kopyalar
