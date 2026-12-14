@@ -4,8 +4,8 @@
 #   ./run_view.sh <video.mp4> <gerçeğin kaynak klasörü> <çıktı klasörü>
 set -e
 cd "$(dirname "$0")"
-BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
-BPY=/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13
+BLENDER=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
+BPY=${BPY:-/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13}
 VID=$1; SRC=$2; OUT=$3
 if [ ! -f "$OUT/vision2d.json" ]; then
   rm -rf "$OUT"; mkdir -p "$OUT"

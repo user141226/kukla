@@ -1,6 +1,8 @@
 work/
 *.blend1
 .DS_Store
+__pycache__/
+*.pyc
 vision/pose3d
 vision/pose2d
 vision/blade2d

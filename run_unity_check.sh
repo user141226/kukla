@@ -7,9 +7,10 @@
 set -e
 cd "$(dirname "$0")"
 DUELLUM=${DUELLUM:-../duellum}
+[ -d "$DUELLUM/Duellum" ] || { echo "Unity project not found at $DUELLUM/Duellum (set DUELLUM=/path/to/repo)" >&2; exit 1; }
 UNITY=${UNITY:-/Applications/Unity/Hub/Editor/$(sed -n 's/^m_EditorVersion: //p' $DUELLUM/Duellum/ProjectSettings/ProjectVersion.txt)/Unity.app/Contents/MacOS/Unity}
-BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
-BPY=/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13
+BLENDER=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
+BPY=${BPY:-/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13}
 M=work/unity_mirror/Duellum
 if [ ! -d $M ]; then mkdir -p work/unity_mirror; cp -Rc $DUELLUM/Duellum $M; rm -rf $M/Temp; echo "KUKLA unity: kopya oluşturuldu → $M"
 else   # kopya bayatlamasın: Duellum'da değişen dosyalar her koşuda kopyaya alınır (yalnız Duellum'dan okunur, kopyaya yazılır)

@@ -1,6 +1,6 @@
 # Kukla — CLAUDE.md
 
-Videodan oyun animasyonu çıkaran hat. İlk ve şimdilik tek müşterisi Duellum: "baskı zinciri" combo klipleri (kılıç saplaması, vuruşlar arası akış; 12 Kas 2026). Durum, bulgular ve yol haritası `README.md`'de.
+Videodan oyun animasyonu çıkaran hat. İlk müşterisi Duellum: "baskı zinciri" combo klipleri (kılıç saplaması, vuruşlar arası akış; 12 Kas 2026). Genel tanıtım `README.md`'de; ayrıntılı durum, bulgular ve yol haritası `NOTES.md`'de.
 
 ## Kapsam
 - Hedef dar: Duellum'un ihtiyacı olan klipler. Araç, işini ölçümle kanıtlarsa büyür (kullanıcı kararı, 29 Eyl 2026). Oyun yerine araç yapmaya kaymamak için yeni özellik ancak bir Duellum klibine hizmet ediyorsa girer.
