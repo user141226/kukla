@@ -90,6 +90,7 @@ namespace Duellum.EditorTools
                 Debug.Log($"[KuklaVerify] içe alındı: {name}, kare {take.firstFrame}-{take.lastFrame}, kılıç kök ayarı dönüş={swordRoot.lockRootRotation} Y={swordRoot.lockRootHeightY} XZ={swordRoot.lockRootPositionXZ}");
             }
 
+            if (clips.Count == 0) throw new InvalidOperationException($"FBX klibi bulunamadı: {Dir}");
             EditorSceneManager.OpenScene(SpearArtSetup.Scene);
             var player = GameObject.Find("Player_GreyBox");
             var anim = player.GetComponentInChildren<Animator>();

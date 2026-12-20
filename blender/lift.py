@@ -21,6 +21,8 @@ Eksen: x sağ, y yukarı, z kameraya doğru (metre).
 import json, sys
 import numpy as np
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cam_util import dir_wh, focal_wh
 
 DIR = Path(sys.argv[1])
 ARGS = sys.argv[2:]
@@ -40,8 +42,10 @@ truth = json.load(open(DIR / 'truth.json'))
 v2 = {f['file']: f for f in json.load(open(DIR / 'vision2d.json'))['frames']}
 v3 = {f['file']: f for f in json.load(open(DIR / 'vision.json'))['frames']}
 files = [fr['file'] for fr in truth['frames']]
-FOCAL = float(ARGS[ARGS.index('--focal') + 1]) if '--focal' in ARGS else truth['lens_mm'] / truth['sensor_mm']
 T = len(files)
+W_IMG, H_IMG = dir_wh(DIR, fallback=(int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960)))))
+F_W, _, _, ASP = focal_wh(truth['lens_mm'], truth['sensor_mm'], W_IMG, H_IMG)
+FOCAL = float(ARGS[ARGS.index('--focal') + 1]) if '--focal' in ARGS else F_W
 
 # ---------------------------------------------------------------- kemik boyları (iskeletten)
 def truth_joint(J, n):
@@ -64,18 +68,21 @@ missing = int(np.isnan(P2[..., 0]).sum())
 for i in range(len(JOINTS)):
     for c in range(2):
         x = P2[:, i, c]; ok = ~np.isnan(x)
+        if not ok.any(): sys.exit(f'KUKLA lift HATA: {JOINTS[i]} hiçbir karede bulunamadı')
         P2[:, i, c] = np.interp(np.arange(T), np.flatnonzero(ok), x[ok])
 
 def smooth(X, sigma):
-    if sigma <= 0: return X
+    if sigma <= 0 or len(X) < 2: return X
     r = int(3 * sigma); k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2); k /= k.sum()
-    P = np.concatenate([X[r:0:-1], X, X[-2:-r - 2:-1]])
+    P = np.pad(X, ((r, r),) + ((0, 0),) * (X.ndim - 1), mode='reflect') if len(X) > r else np.pad(X, ((r, r),) + ((0, 0),) * (X.ndim - 1), mode='edge')
     return np.stack([sum(k[i] * P[i + t] for i in range(2 * r + 1)) for t in range(len(X))])
 P2 = smooth(P2, 1.0)
+# Görüntü genişliği biriminde (kare olmayan 16:9 vb. videoda y ekseni en-boy oranıyla ölçeklenir; karede ASP = 1)
+P2w = np.stack([P2[..., 0] - 0.5, (P2[..., 1] - 0.5) * ASP], axis=-1)
 IX = {j: i for i, j in enumerate(JOINTS)}
 
 # ---------------------------------------------------------------- 1. ölçek
-ratios = np.array([[np.linalg.norm(P2[t, IX[c]] - P2[t, IX[p]]) / L[(p, c)] for (p, c) in TREE if (p, c) in SCALE_BONES]
+ratios = np.array([[np.linalg.norm(P2w[t, IX[c]] - P2w[t, IX[p]]) / L[(p, c)] for (p, c) in TREE if (p, c) in SCALE_BONES]
                    for t in range(T)])
 s_raw = ratios.max(axis=1)
 s = np.array([np.median(s_raw[max(0, t - 7):t + 8]) for t in range(T)])   # zamanla süz (medyan, ±7 kare)
@@ -86,7 +93,8 @@ def vision3d(t):
     if 'joints' not in f: return None
     turn = np.array(f['cameraOrigin']).reshape(4, 4).T[:3, :3]
     J = {j: turn @ np.array(f['joints'][j]['pos'][12:15]) for j in f['joints']}
-    J['neck'] = (J['leftShoulder'] + J['rightShoulder']) / 2
+    if 'leftShoulder' in J and 'rightShoulder' in J:
+        J['neck'] = (J['leftShoulder'] + J['rightShoulder']) / 2
     return J
 V3 = [vision3d(t) for t in range(T)]
 
@@ -95,22 +103,27 @@ dx2, dx3 = [], []
 for t in range(T):
     if V3[t] is None: continue
     for p, c in TREE:
-        dx2.append(P2[t, IX[c]] - P2[t, IX[p]]); dx3.append(V3[t][c] - V3[t][p])
-dx2, dx3 = np.array(dx2), np.array(dx3)
-C = np.array([[np.corrcoef(dx2[:, a], dx3[:, b])[0, 1] for b in range(3)] for a in range(2)])
-ax_x, ax_y = int(np.argmax(np.abs(C[0]))), int(np.argmax(np.abs(C[1])))
-ax_z = 3 - ax_x - ax_y
-sx, sy = np.sign(C[0, ax_x]), np.sign(C[1, ax_y])
-sz = np.sign(np.linalg.det(np.array([np.eye(3)[ax_x] * sx, np.eye(3)[ax_y] * sy, np.eye(3)[ax_z]]))) # sağ el kuralı
+        if p in V3[t] and c in V3[t]:
+            dx2.append(P2w[t, IX[c]] - P2w[t, IX[p]]); dx3.append(V3[t][c] - V3[t][p])
+if len(dx2) >= 2:
+    dx2, dx3 = np.array(dx2), np.array(dx3)
+    C = np.array([[np.corrcoef(dx2[:, a], dx3[:, b])[0, 1] for b in range(3)] for a in range(2)])
+    ax_x = int(np.argmax(np.abs(C[0])))
+    ax_y = max((b for b in range(3) if b != ax_x), key=lambda b: abs(C[1, b]))
+    ax_z = 3 - ax_x - ax_y
+    sx, sy = np.sign(C[0, ax_x]), np.sign(C[1, ax_y])
+    sz = np.sign(np.linalg.det(np.array([np.eye(3)[ax_x] * sx, np.eye(3)[ax_y] * sy, np.eye(3)[ax_z]]))) # sağ el kuralı
+else:
+    C = np.eye(2, 3); ax_x, ax_y, ax_z = 0, 1, 2; sx, sy, sz = 1.0, 1.0, 1.0
 def apple_dz(t, p, c):   # Apple 3D'ye göre çocuk ebeveynden ne kadar kameraya yakın (+)
-    if V3[t] is None: return 0.0
+    if V3[t] is None or p not in V3[t] or c not in V3[t]: return 0.0
     return sz * (V3[t][c] - V3[t][p])[ax_z]
 
 W_PRIOR, W_SWITCH = 1.0, 4.0
-dz = {}
+dz, sign_st = {}, {}
 for b in TREE:
     p, c = b
-    mag = np.array([np.sqrt(max(L[b] ** 2 - (np.linalg.norm(P2[t, IX[c]] - P2[t, IX[p]]) / s[t]) ** 2, 0)) for t in range(T)])
+    mag = np.array([np.sqrt(max(L[b] ** 2 - (np.linalg.norm(P2w[t, IX[c]] - P2w[t, IX[p]]) / s[t]) ** 2, 0)) for t in range(T)])
     prior = np.array([apple_dz(t, p, c) for t in range(T)])
     cand = np.stack([mag, -mag], axis=1)                          # (kare, 2 durum)
     unary = W_PRIOR * np.abs(cand - np.clip(prior, -L[b], L[b])[:, None]) / L[b]
@@ -121,19 +134,19 @@ for b in TREE:
         back[t] = tot.argmin(axis=0); cost = tot.min(axis=0) + unary[t]
     st = np.zeros(T, int); st[-1] = cost.argmin()
     for t in range(T - 1, 0, -1): st[t - 1] = back[t, st[t]]
-    dz[b] = cand[np.arange(T), st]
+    dz[b] = cand[np.arange(T), st]; sign_st[b] = st
 
 # ---------------------------------------------------------------- 3D kur: kökten zincir boyunca
 def ray(t, j):   # kamera kökte, -z'ye bakar; görüntü noktasından geçen ışın
-    u, v = P2[t, IX[j]]
-    return np.array([(u - 0.5) / FOCAL, (v - 0.5) / FOCAL, -1.0])
+    u, v = P2w[t, IX[j]]
+    return np.array([u / FOCAL, v / FOCAL, -1.0])
 out = []
 for t in range(T):
     if ORTHO:
         P = {'root': np.zeros(3)}
         for b in TREE:
             p, c = b
-            d2 = (P2[t, IX[c]] - P2[t, IX[p]]) / s[t]
+            d2 = (P2w[t, IX[c]] - P2w[t, IX[p]]) / s[t]
             P[c] = P[p] + np.array([d2[0], d2[1], dz[b][t]])
     else:
         P = {'root': ray(t, 'root') * (FOCAL / s[t])}          # s: görüntü birimi / metre ≈ odak / derinlik
@@ -141,7 +154,7 @@ for t in range(T):
             p, c = b
             d = ray(t, c); a = d @ d; h = d @ P[p]; disc = h * h - a * (P[p] @ P[p] - L[b] ** 2)
             r = np.sqrt(max(disc, 0.0))
-            k = (h - r) / a if dz[b][t] > 0 else (h + r) / a     # yakın çözüm = kameraya doğru
+            k = (h - r) / a if sign_st[b][t] == 0 else (h + r) / a     # yakın çözüm = kameraya doğru (durum 0)
             P[c] = d * k
         P = {j: x - P['root'] for j, x in P.items()}
     joints = {}
