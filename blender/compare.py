@@ -41,13 +41,14 @@ for fr in truth['frames']:
     vp = {j: turn @ np.array(v['joints'][j]['pos'][12:15]) for j in v['joints']}
     V.append([vp[j] - vp['root'] for j in LIMBS])
     names.append(fr['file'])
+if not G: sys.exit(f'KUKLA compare HATA: {DIR} içinde eşleşen kare yok (truth.json ↔ {SRC}.json)')
 G, V = np.array(G), np.array(V)   # (kare, eklem, 3), köke göre, metre
 
 def smooth(X, sigma):
     """Gauss zaman süzgeci; kenarlar yansıtılır."""
-    if sigma <= 0: return X
+    if sigma <= 0 or len(X) < 2: return X
     r = int(3 * sigma); k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2); k /= k.sum()
-    P = np.concatenate([X[r:0:-1], X, X[-2:-r - 2:-1]])
+    P = np.pad(X, ((r, r),) + ((0, 0),) * (X.ndim - 1), mode='reflect') if len(X) > r else np.pad(X, ((r, r),) + ((0, 0),) * (X.ndim - 1), mode='edge')
     return np.stack([sum(k[i] * P[i + t] for i in range(2 * r + 1)) for t in range(len(X))])
 V = smooth(V, SIGMA)
 
@@ -70,6 +71,7 @@ ANG = np.array([np.degrees(np.arccos(np.clip((unit(A[:, IX[b]] - A[:, IX[a]]) * 
                 for _, a, b in BONES]).T    # (kare, kemik) derece
 
 def jitter(X):   # ivme: ardışık iki kare farkının farkı, cm
+    if len(X) < 3: return np.zeros(X.shape[1])
     return np.linalg.norm(X[2:] - 2 * X[1:-1] + X[:-2], axis=2).mean(axis=0) * 100
 
 jv, jg = jitter(A), jitter(G)

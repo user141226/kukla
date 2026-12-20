@@ -9,7 +9,7 @@ kaynak klip. Yükseklik ekseni ikisinde de +Z (Blender dünyası); yatay hız d�
 karakterin boyu.
 Ayrıca kaynağın kendi basma kareleri (aynı kural kaynağa uygulanır): gözle görülen kayma çoğu zaman budur.
 """
-import json, sys
+import json, sys, re
 import numpy as np
 from pathlib import Path
 
@@ -31,8 +31,12 @@ for fr in truth['frames']:
     files.append(fr['file'])
     G.append([fr['joints'][j] for j in ('leftAnkle', 'rightAnkle')])
     S.append([s['joints'][j]['pos'][12:15] for j in ('leftAnkle', 'rightAnkle')])
+if len(files) < 2: sys.exit(f'KUKLA ayak kayması HATA: {DIR} içinde en az 2 kare gerekir ({len(files)})')
 G, S = np.array(G), np.array(S)                      # (kare, ayak, 3)
-t = np.array([(int(Path(f).stem) - 1) / fps for f in files])
+def frame_num(name, fallback):
+    m = re.search(r'(\d+)$', Path(name).stem)
+    return int(m.group(1)) if m else fallback
+t = np.array([(frame_num(f, i + 1) - 1) / fps for i, f in enumerate(files)])
 
 def contact(X):
     h = X[:, :, 2] - X[:, :, 2].min(0)
@@ -51,5 +55,8 @@ lines = [f"KUKLA ayak kayması ({SRC}): {len(files)} kare, {fps:g} fps",
 if not HAS_TRUTH: lines[1] = f"  gerçek yok; kaynağın kendi basma kareleri: sol {CS[:, 0].sum()}, sağ {CS[:, 1].sum()}"
 for name, X, C in ((('gerçek, gerçeğin basışında', G, CG), (f'{SRC}, gerçeğin basışında', S, CG)) if HAS_TRUTH else ()) + ((f'{SRC}, kendi basışında', S, CS),):
     sp = slide(X, C)
-    lines.append(f"  {name:<30} kayma ort {sp.mean():5.1f} cm/s, medyan {np.median(sp):5.1f}, %90 {np.percentile(sp, 90):5.1f} ({len(sp)} kare çifti)")
+    if len(sp):
+        lines.append(f"  {name:<30} kayma ort {sp.mean():5.1f} cm/s, medyan {np.median(sp):5.1f}, %90 {np.percentile(sp, 90):5.1f} ({len(sp)} kare çifti)")
+    else:
+        lines.append(f"  {name:<30} basma kare çifti yok (0)")
 print('\n'.join(lines))

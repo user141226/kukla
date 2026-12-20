@@ -34,7 +34,7 @@ Gerçek kullanılmaz; <points> klasöründe truth.json varsa yalnız ölçüm i�
 <out>/kukla_pose.json (kare başına kemik dönüşü ve kalça konumu, karakterin kendi kemik uzayında: Duellum'un klip
 hattı bunu okur; kukla.fbx Blender'a geri yüklenince kemik eksenleri değiştiği için kaynak olarak kullanılamaz).
 """
-import bpy, sys, json, math, shutil, hashlib
+import bpy, sys, json, math, shutil, hashlib, re
 import numpy as np
 from pathlib import Path
 from mathutils import Matrix
@@ -69,6 +69,12 @@ def frame(d, n):
 def rot_log(R):
     th = math.acos(np.clip((np.trace(R) - 1) / 2, -1, 1))
     if th < 1e-9: return np.zeros(3)
+    if th > math.pi - 1e-6:
+        d = np.maximum(np.diag(R) + 1.0, 0.0) / 2
+        k = int(np.argmax(d)); v = np.zeros(3); v[k] = math.sqrt(d[k])
+        for j in range(3):
+            if j != k: v[j] = R[j, k] / (2 * v[k])
+        return th * v / np.linalg.norm(v)
     return th / (2 * math.sin(th)) * np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
 def rot_exp(r):
     th = np.linalg.norm(r)
@@ -77,9 +83,14 @@ def rot_exp(r):
     return np.eye(3) + math.sin(th) * K + (1 - math.cos(th)) * K @ K
 
 # 1. noktalar -------------------------------------------------------------------------------------------------------
+def frame_num(name, fallback):
+    m = re.search(r'(\d+)$', Path(name).stem)
+    return int(m.group(1)) if m else fallback
 PTS_DOC = json.load(open(PTS)); frames = PTS_DOC['frames']
 FILES = [f['file'] for f in frames]
-T = np.array([(int(Path(f).stem) - 1) / FPS for f in FILES])
+T_RAW = np.array([(frame_num(f, i + 1) - 1) / FPS for i, f in enumerate(FILES)])
+T0 = float(T_RAW[0])
+T = T_RAW - T0                                              # klip 0. saniyeden başlar (kırpılan baştaki kareler donuk kalmasın)
 P = np.array([[np.array(f['joints'][j]['pos'][12:15]) for j in NAMES] for f in frames])   # (kare, eklem, 3)
 if SIGMA > 0:   # Gauss zaman süzgeci; eksik karelere dayanıklı (ağırlık zamana göre)
     W = np.exp(-0.5 * ((T[:, None] - T[None]) * FPS / SIGMA) ** 2); W /= W.sum(1, keepdims=True)
@@ -120,7 +131,7 @@ elif spread < 0.12:
         up = unit(np.median((root - c2) - np.outer((root - c2) @ l, l), axis=0)); UP_SRC = 'denge'
 low, keep = lowest(up)
 ankle_level = np.median(low[keep] @ up)
-print(f"KUKLA zemin: yukarı yönü {UP_SRC} (ayak alanının dar kenarı bacak boyunun %{spread * 100:.0f}'i; omurgayla açı {math.degrees(math.acos(min(1, up @ spine))):.0f}°)")
+print(f"KUKLA zemin: yukarı yönü {UP_SRC} (ayak alanının dar kenarı bacak boyunun %{spread * 100:.0f}'i; omurgayla açı {math.degrees(math.acos(np.clip(up @ spine, -1, 1))):.0f}°)")
 right0 = unit((J['rightHip'][:3] - J['leftHip'][:3]).mean(0))
 fwd0 = unit(np.cross(up, right0)); fwd0 = unit(fwd0 - (fwd0 @ up) * up)
 Rw = np.stack([np.cross(up, fwd0), -fwd0, up])            # satırlar: dünya x (sol), y (arka), z (yukarı)
@@ -156,11 +167,23 @@ FH0, FWD0 = body(RJ, 'Hip'); FC0, _ = body(RJ, 'Shoulder')   # dinlenme; önü i
 def limb(a, b, c, ra, rb, rc, fwd, flex, nr):
     """Üst ve alt uzuv dönüş farkları; flex +1 = öne bükülür (dirsek), -1 = arkaya (diz). Ayrıca uzvun önü."""
     u, f = b - a, c - b
-    nm = np.cross(u, f); s = np.linalg.norm(nm) / (np.linalg.norm(u) * np.linalg.norm(f))
-    nd = unit(np.cross(u, flex * fwd))
-    w = np.clip((s - BLEND_LO) / (BLEND_HI - BLEND_LO), 0, 1)
-    n = w * unit(nm) + (1 - w) * nd
-    if np.linalg.norm(n) < 0.3: n = nd
+    nm = np.cross(u, f); nmn = np.linalg.norm(nm)
+    s = nmn / (np.linalg.norm(u) * np.linalg.norm(f))
+    nd_raw = np.cross(u, flex * fwd); ndn = np.linalg.norm(nd_raw)
+    if ndn > 1e-6 * np.linalg.norm(u):
+        nd = nd_raw / ndn
+    else:
+        alt = np.cross(u, UPA)
+        if np.linalg.norm(alt) < 1e-6 * np.linalg.norm(u): alt = np.cross(u, np.array([1.0, 0.0, 0.0]))
+        nd = unit(alt)
+    w = float(np.clip((s - BLEND_LO) / (BLEND_HI - BLEND_LO), 0, 1))
+    if w <= 0.0 or nmn <= 1e-9:
+        n = nd
+    elif w >= 1.0:
+        n = nm / nmn
+    else:
+        n = w * (nm / nmn) + (1 - w) * nd
+        if np.linalg.norm(n) < 0.3: n = nd
     du = frame(u, n) @ frame(rb - ra, nr[0]).T
     dl = frame(f, n) @ frame(rc - rb, nr[1]).T
     front = flex * unit(np.cross(n, u))                   # diz/dirseğin baktığı yön
@@ -205,14 +228,17 @@ if FOOT_LOCK:
             if T[j] - T[i] >= LOCK_MIN: segs.append((i, j))
             i = j + 1
         off = np.zeros((len(T), 3)); wt = np.zeros(len(T))
+        rnum = np.zeros((len(T), 3)); rden = np.zeros(len(T)); rmax = np.zeros(len(T))
         for i, j in segs:
             tgt = np.r_[np.median(Aw[i:j + 1, :2], axis=0), rig_ankle_z]
             off[i:j + 1] = tgt - Aw[i:j + 1]; wt[i:j + 1] = 1
             for k in range(len(T)):                           # giriş/çıkış rampası: kenardaki farkı sönümle
                 dt = T[i] - T[k] if k < i else T[k] - T[j] if k > j else 0
                 w = 1 - dt / LOCK_RAMP
-                if 0 < dt < LOCK_RAMP and w > wt[k]:
-                    off[k] = w * (tgt - Aw[i if k < i else j]); wt[k] = w
+                if 0 < dt < LOCK_RAMP:
+                    rnum[k] += w * (tgt - Aw[i if k < i else j]); rden[k] += w; rmax[k] = max(rmax[k], w)
+        ramp = (wt < 1) & (rden > 0)
+        off[ramp] = (rnum[ramp] / rden[ramp, None]) * rmax[ramp, None]; wt[ramp] = rmax[ramp]
         Tg = to_skel(Aw + off)
         for k in np.nonzero(wt)[0]:
             e = Tg[k] - Hr[k]; d = np.clip(np.linalg.norm(e), abs(Lt[s] - Ls[s]) + 1e-4, (Lt[s] + Ls[s]) * 0.9999); e = unit(e)
@@ -250,11 +276,20 @@ def solve(i, fix=None):
         Dl[S + 'UpLeg'], Dl[S + 'Leg'], knee = limb(Di[s + 'Hip'], Di[s + 'Knee'], Di[s + 'Ankle'],
                                                     RJ[s + 'Hip'], RJ[s + 'Knee'], RJ[s + 'Ankle'], fwd, -1, NR[s + 'Leg'])
         kh = knee - (knee @ UPA) * UPA
+        if np.linalg.norm(kh) < 1e-6: kh = fwd - (fwd @ UPA) * UPA
         Dl[S + 'Foot'] = frame(kh, UPA) @ frame(FWD0 - (FWD0 @ UPA) * UPA, UPA).T
     if fix:
-        S = THRUST.capitalize(); nat = Dl[S + 'ForeArm'] @ BLADE0; ax = np.cross(nat, fix[3])
-        ang = min(math.atan2(np.linalg.norm(ax), nat @ fix[3]) * fix[4], fix[5])
-        Dl[S + 'Hand'] = (rot_exp(unit(ax) * ang) if np.linalg.norm(ax) > 1e-9 else np.eye(3)) @ Dl[S + 'ForeArm']
+        S = THRUST.capitalize(); nat = Dl[S + 'ForeArm'] @ BLADE0; ax = np.cross(nat, fix[3]); axn = np.linalg.norm(ax)
+        ang = min(math.atan2(axn, nat @ fix[3]) * fix[4], fix[5])
+        if axn > 1e-9:
+            rot_w = rot_exp((ax / axn) * ang)
+        elif ang > 1e-9:
+            perp = np.cross(nat, UPA)
+            if np.linalg.norm(perp) < 1e-6: perp = np.cross(nat, np.array([1.0, 0.0, 0.0]))
+            rot_w = rot_exp(unit(perp) * ang)
+        else:
+            rot_w = np.eye(3)
+        Dl[S + 'Hand'] = rot_w @ Dl[S + 'ForeArm']
         bend_log[i] = math.degrees(ang)
     pose, local = {}, {}
     for b in order:
@@ -334,31 +369,47 @@ if THRUST:
         # uzanmışken o yan belirsizdir (dik bileşen küçük): ağırlığı dik bileşenin büyüklüğüyle kısılır.
         q = d * e - Lf * dline; m = np.linalg.norm(q - (q @ e) * e) / Lf
         sn, sl = side(En[i] - Sr[i], e), side(q, e)
-        if np.linalg.norm(sn) < 0.5: sn = sl if np.linalg.norm(sl) > 0.5 else unit(np.cross(e, UPA))
-        phi = math.atan2(np.cross(sn, sl) @ e, sn @ sl) if np.linalg.norm(sl) > 0.5 else 0.0
-        sol[i] = dict(e=e, d=d, sn=sn, phi=phi, w=w, ws=w * min(1.0, m / 0.25))
+        has_sl = np.linalg.norm(sl) > 0.5
+        if np.linalg.norm(sn) < 0.5:
+            if has_sl: sn = sl
+            else:
+                alt = np.cross(e, UPA)
+                if np.linalg.norm(alt) < 1e-6: alt = np.cross(e, np.array([1.0, 0.0, 0.0]))
+                sn = unit(alt)
+        phi = math.atan2(np.cross(sn, sl) @ e, sn @ sl) if has_sl else 0.0
+        sol[i] = dict(e=e, d=d, sn=sn, phi=phi, has_sl=has_sl, w=w, ws=w * min(1.0, m / 0.25))
         if '--thrust-debug' in A:
             print(f"KUKLA sap-ayıkla t {t:.2f} w {w:.2f} uzanış {d / (Lu + Lf):.2f} dirsek yanları arası {math.degrees(phi):+5.0f}° (ağırlık {sol[i]['ws']:.2f}) "
                   f"doğal kol–hat {math.degrees(math.acos(np.clip(unit(Wn[i] - En[i]) @ dline, -1, 1))):4.0f}°")
-    ks = sorted(sol); ph = np.unwrap([sol[k]['phi'] for k in ks])   # dirsek yanı açısı zamanda sürekli (±180° atlaması yok)
+    ks = sorted(sol); ph = []; prev = None
+    for k in ks:
+        v = sol[k]
+        if not v['has_sl']:
+            f = 0.0 if prev is None else prev
+        elif prev is None or v['ws'] >= 0.999:
+            # ws ≈ 1 iken φ ve φ ± 2π aynı yönü verir; en kısa dala (-π, π] sararak çıkışta 360° dönmeyi önle
+            f = v['phi']
+        else:
+            f = prev + math.atan2(math.sin(v['phi'] - prev), math.cos(v['phi'] - prev))
+        ph.append(f)
+        if v['has_sl']: prev = f
     for k, f in zip(ks, ph):
         v = sol[k]; pdir = rot_exp(v['e'] * f * v['ws']) @ v['sn']
         ca = (Lu ** 2 + v['d'] ** 2 - Lf ** 2) / (2 * Lu * v['d'])
         ARMFIX[k] = (Sr[k], Sr[k] + Lu * (ca * v['e'] + math.sqrt(max(0.0, 1 - ca * ca)) * unit(pdir)), Sr[k] + v['d'] * v['e'], dline, v['w'], math.pi)
-    # Bilek sınırı: pencerede yok (bıçak hatta tam yatar), dışında TH_WRIST (hazırlıkta ön kol hatta dik). Sınır pencere
-    # kenarında tek karede açılıp kapanmaz: kenar karesinde gereken bükülme sınırdan büyükse sınır kenara TH_CAP saniye
-    # kala o değere yükselir (ölçüm: nişan 25° yukarı verilince kenarda bilek 50° → 109°, uç tek karede 96 cm sıçrıyordu).
+    # Bilek sınırı: vuruş ve tutuşta (ia..ic, w = 1) yok (bıçak hatta tam yatar), dışında TH_WRIST (hazırlıkta ön kol
+    # hatta dik). Sınır kenarda tek karede açılıp kapanmaz: kenarda gereken bükülme sınırdan büyükse TH_CAP saniyede iner.
     need = {}
-    for k in (ia, ib): solve(k, ARMFIX[k]); need[k] = bend_log[k]
+    for k in (ia, ic): solve(k, ARMFIX[k]); need[k] = bend_log[k]
     for k in ks:
-        if ia <= k <= ib: continue
-        edge = ia if k < ia else ib
+        if ia <= k <= ic: continue
+        edge = ia if k < ia else ic
         ARMFIX[k] = ARMFIX[k][:5] + (math.radians(TH_WRIST + sm(1 - abs(T[k] - T[edge]) / TH_CAP) * max(0.0, need[edge] - TH_WRIST)),)
     bend_log.clear()
     wd, wm = to_world_dir(dline), to_world_dir(dmeas)
     thrust = {'side': THRUST, 'window_s': [float(T[ia]), float(T[ib])], 'blade_m': BLADE, 'aim': TH_AIM,
-              'line_world': wd.tolist(), 'line_elev_deg': math.degrees(math.asin(wd[2])), 'line_yaw_left_deg': math.degrees(math.atan2(wd[0], -wd[1])),
-              'measured_elev_deg': math.degrees(math.asin(wm[2])), 'measured_yaw_left_deg': math.degrees(math.atan2(wm[0], -wm[1])),
+              'line_world': wd.tolist(), 'line_elev_deg': math.degrees(math.asin(np.clip(wd[2], -1, 1))), 'line_yaw_left_deg': math.degrees(math.atan2(wd[0], -wd[1])),
+              'measured_elev_deg': math.degrees(math.asin(np.clip(wm[2], -1, 1))), 'measured_yaw_left_deg': math.degrees(math.atan2(wm[0], -wm[1])),
               'turned_deg': math.degrees(yaw0), 'ramp_in_s': TH_IN, 'hold_until_s': float(T[ic]), 'ramp_out_s': TH_OUT, 'wrist_travel_m': float(Lc * np.linalg.norm(MW[:3, 0])), 'reach_shortfall_cm': float(short_max * np.linalg.norm(MW[:3, 0]) * 100)}
     DRIVEN.append(TS + 'Hand')
 last_q, out_frames = {}, []
@@ -409,15 +460,17 @@ if THRUST:
     ang = np.degrees(np.arccos(np.clip(dirs @ ax, -1, 1))); step = np.linalg.norm(np.diff(tips, axis=0), axis=1)
     hips = np.array(arm.matrix_world @ arm.pose.bones['mixamorig:Hips'].head)   # uzanma karesinde (son frame_set)
     alltips = np.array([tip_at(f)[0] for f in range(1, sc.frame_end + 1)]); st_all = np.linalg.norm(np.diff(alltips, axis=0), axis=1) * 100
-    outside = [k for k in range(len(st_all)) if not (fa - 1 <= k + 1 <= fb)]      # k: kare k+1 → k+2
+    outside = [k for k in range(len(st_all)) if not (fa <= k + 1 < fb)]          # k: kare k+1 → k+2; pencere kenarları dahil
+    out_max = float(st_all[outside].max()) if outside else 0.0
+    out_at = int(outside[int(st_all[outside].argmax())] + 1) if outside else 0
     thrust.update({'frames': [fa, fb], 'tip_dev_rms_cm': float(np.sqrt((dev ** 2).mean())), 'tip_dev_max_cm': float(dev.max()),
                    'blade_vs_line_deg': [float(ang.mean()), float(ang.max())], 'tip_path_m': float(step.sum()),
                    'tip_peak_ms': float(step.max() * 30), 'wrist_bend_max_deg': float(max(bend_log.values())),
                    'wrist_bend_max_at_s': float(T[max(bend_log, key=bend_log.get)]),
                    'wrist_bend_window_max_deg': float(max(bend_log[k] for k in range(ia, ib + 1))),
-                   # bileğin 1/30 s'de en çok kaç derece döndüğü; pencere kenarları dahil (uç adımı ölçüsü kenarı dışarıda bırakır)
+                   # bileğin 1/30 s'de en çok kaç derece döndüğü; pencere kenarları dahil
                    'wrist_bend_step_max_deg': float(max((abs(bend_log[k + 1] - bend_log[k]) / ((T[k + 1] - T[k]) * 30) for k in bend_log if k + 1 in bend_log), default=0.0)),
-                   'tip_step_outside_max_cm': float(st_all[outside].max()), 'tip_step_outside_at_frame': int(outside[int(st_all[outside].argmax())] + 1),
+                   'tip_step_outside_max_cm': out_max, 'tip_step_outside_at_frame': out_at,
                    'tip_at_reach_game_m': [float(-(tips[-1] - hips)[0]), float(-(tips[-1] - hips)[1]), float(tips[-1][2])]})
     print(f"KUKLA saplama ({THRUST}): pencere {thrust['window_s'][0]:.2f}–{thrust['window_s'][1]:.2f} s (kare {fa}–{fb}), bilek yolu "
           f"{thrust['wrist_travel_m'] * 100:.0f} cm; hat yükseliş {thrust['line_elev_deg']:.0f}° sapma {thrust['line_yaw_left_deg']:.0f}° "
@@ -449,7 +502,7 @@ bpy.ops.export_scene.fbx(filepath=str(OUT / 'kukla.fbx'), use_selection=True, ob
                          bake_anim_force_startend_keying=True, bake_anim_step=1, bake_anim_simplify_factor=0,
                          apply_scale_options='FBX_SCALE_NONE', apply_unit_scale=True, armature_nodetype='NULL',
                          primary_bone_axis='Y', secondary_bone_axis='X', path_mode='STRIP')
-json.dump({'points': str(PTS), 'fps': FPS, 'sigma': SIGMA, 'rig_calib': arg('--rig-calib'), 'scale': float(scale), 'frames': len(T),
+json.dump({'points': str(PTS), 'fps': FPS, 'start_time_s': T0, 'sigma': SIGMA, 'rig_calib': arg('--rig-calib'), 'scale': float(scale), 'frames': len(T),
            'up_camera': up.tolist(), 'up_source': UP_SRC, 'end_frame': sc.frame_end,
            'foot_lock': locked if FOOT_LOCK else None, 'thrust': thrust}, open(OUT / 'puppet.json', 'w'), indent=1)
 print(f"KUKLA puppet: {len(T)} kare → {OUT / 'kukla.fbx'} (30 fps, {sc.frame_end} kare), ölçek {scale:.3f}")

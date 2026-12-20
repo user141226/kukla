@@ -50,8 +50,10 @@ for clip_path in CLIPS:
                 nl = R.T @ n
                 store.append(math.atan2(nl[2], nl[0]))   # yerel x'ten z'ye, y (kemik) ekseni etrafında
 def circ(a):
-    a = np.array(a); m = math.atan2(np.sin(a).mean(), np.cos(a).mean())
-    return math.degrees(m), math.degrees(np.sqrt(-2 * math.log(max(np.hypot(np.sin(a).mean(), np.cos(a).mean()), 1e-9))))
+    if not a: return 0.0, 0.0
+    a = np.array(a); sm, cm = float(np.sin(a).mean()), float(np.cos(a).mean())
+    m = math.atan2(sm, cm); r = min(1.0, max(math.hypot(sm, cm), 1e-9))
+    return math.degrees(m), math.degrees(math.sqrt(-2 * math.log(r)))
 out = {}
 for k, (up, lo) in ang.items():
     (mu, su), (ml, sl) = circ(up), circ(lo)

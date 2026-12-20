@@ -17,7 +17,8 @@ seqs = sc.sequence_editor.strips if hasattr(sc.sequence_editor, 'strips') else s
 sc.view_settings.view_transform = 'Standard'
 
 if mode == 'encode':
-    files = sorted(p.name for p in src.iterdir() if p.suffix.lower() == '.png')
+    files = sorted(p.name for p in src.iterdir() if p.suffix.lower() in ('.png', '.jpg', '.jpeg'))
+    if not files: sys.exit(f'KUKLA video HATA: {src} içinde görüntü dosyası yok')
     strip = seqs.new_image('kareler', str(src / files[0]), channel=1, frame_start=1)
     for f in files[1:]: strip.elements.append(f)
     img = bpy.data.images.load(str(src / files[0])); w, h = img.size
@@ -29,7 +30,7 @@ if mode == 'encode':
     sc.render.ffmpeg.constant_rate_factor = 'HIGH'
     sc.render.filepath = str(dst)
     n = len(files)
-else:
+elif mode == 'decode':
     strip = seqs.new_movie('video', str(src), channel=1, frame_start=1)
     w, h = strip.elements[0].orig_width, strip.elements[0].orig_height
     sc.render.fps = round(strip.fps) if strip.fps else 30
@@ -38,6 +39,8 @@ else:
     dst.mkdir(parents=True, exist_ok=True)
     sc.render.filepath = str(dst / '#####')
     n = strip.frame_final_duration
+else:
+    sys.exit(f'KUKLA video HATA: bilinmeyen mod "{mode}" (encode veya decode olmalı)')
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w, h, 100
 bpy.ops.render.render(animation=True)
 print(f'KUKLA video {mode}: {n} kare, {w}x{h}, {sc.render.fps} fps → {dst}')

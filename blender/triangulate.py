@@ -30,9 +30,9 @@ from pathlib import Path
 ARGS = sys.argv[1:]
 PLAIN = '--plain' in ARGS
 if PLAIN: ARGS.remove('--plain')
-CAMS = CAMS_ID = None
+CAMS = CAMS_ID = CAMS_PATH = None
 if '--cams' in ARGS:
-    i = ARGS.index('--cams'); CAMS = json.load(open(ARGS[i + 1])); CAMS_ID = hashlib.sha1(open(ARGS[i + 1], 'rb').read()).hexdigest(); del ARGS[i:i + 2]
+    i = ARGS.index('--cams'); CAMS_PATH = Path(ARGS[i + 1]).resolve(); CAMS = json.load(open(CAMS_PATH)); CAMS_ID = hashlib.sha1(open(CAMS_PATH, 'rb').read()).hexdigest(); del ARGS[i:i + 2]
 OUT = Path(ARGS[0]); OUT.mkdir(parents=True, exist_ok=True)
 DIRS = [Path(d) for d in ARGS[1:]]
 JOINTS = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow', 'rightWrist',
@@ -42,29 +42,88 @@ def fps_of(d):
     if (d / 'fps.txt').exists(): return float(open(d / 'fps.txt').read())
     if (d / 'truth.json').exists(): return float(json.load(open(d / 'truth.json')).get('fps', 30))
     return 30.0
+def img_wh(p):
+    with open(p, 'rb') as f:
+        h = f.read(24)
+        if h[:8] == b'\x89PNG\r\n\x1a\n':
+            return int.from_bytes(h[16:20], 'big'), int.from_bytes(h[20:24], 'big')
+        if h[:2] == b'\xff\xd8':
+            f.seek(2)
+            while True:
+                b = f.read(1)
+                while b == b'\xff': b = f.read(1)
+                if not b: break
+                m = b[0]
+                if m in (0xd8, 0xd9) or 0xd0 <= m <= 0xd7 or m == 0x01: continue
+                ln = int.from_bytes(f.read(2), 'big')
+                if m in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
+                    seg = f.read(5)
+                    return int.from_bytes(seg[3:5], 'big'), int.from_bytes(seg[1:3], 'big')
+                f.seek(ln - 2, 1)
+    return None
+def first_frame_wh(d):
+    fdir = d / 'frames'
+    if not fdir.exists(): return (1, 1)
+    imgs = sorted(p for p in fdir.iterdir() if p.suffix.lower() in ('.png', '.jpg', '.jpeg'))
+    if not imgs:
+        if any(fdir.iterdir()):
+            sys.exit(f'KUKLA tri HATA: {d}/frames içinde PNG veya JPEG yok; görüntünün en-boy oranı okunamıyor')
+        return (1, 1)
+    wh = img_wh(imgs[0])
+    if wh is None:
+        sys.exit(f'KUKLA tri HATA: {imgs[0]} okunamadı; görüntünün en-boy oranı belirlenemiyor')
+    return wh
 def mirror(j): return j.replace('left', 'right') if j.startswith('left') else j.replace('right', 'left')
-views = []
+def match_view(vlist, d):
+    dr = d.resolve()
+    v = next((vv for vv in vlist if Path(vv['dir']).resolve() == dr), None)
+    if v is not None: return v
+    hits = [vv for vv in vlist if not Path(vv['dir']).is_absolute() and dr.parts[-len(Path(vv['dir']).parts):] == Path(vv['dir']).parts]
+    return hits[0] if len(hits) == 1 else None
+def resolve_ref(v0):
+    for d in DIRS:
+        if match_view([v0], d) is not None: return d
+    p = Path(v0['dir'])
+    if p.exists(): return p
+    if CAMS_PATH is not None and not p.is_absolute():
+        for anc in CAMS_PATH.parents:
+            if (anc / p / 'vision2d.json').exists(): return anc / p
+    return p
+REF_DIR, REF_FRAMES, REF_FPS = None, None, None
+if CAMS:
+    REF_DIR = resolve_ref(CAMS['views'][0])
+    if (REF_DIR / 'vision2d.json').exists():
+        REF_FRAMES = json.load(open(REF_DIR / 'vision2d.json'))['frames']
+        REF_FPS = fps_of(REF_DIR)
+views, order = [], []
 for d in DIRS:
-    byfile = {f['file']: f for f in json.load(open(d / 'vision2d.json'))['frames']}
+    fr = json.load(open(d / 'vision2d.json'))['frames']
+    byfile = {f['file']: f for f in fr}
+    w_img, h_img = first_frame_wh(d)
     if CAMS:
-        c = next(v for v in CAMS['views'] if Path(v['dir']).resolve() == d.resolve())
-        P, keys = np.array(c['P']), c['keys']
+        c = match_view(CAMS['views'], d)
+        if c is None: sys.exit(f'KUKLA tri HATA: {d} klasörü --cams dosyasında bulunamadı')
+        P, keys = np.array(c['P'], dtype=float), c['keys']
         v2 = {k: byfile.get(f, {}) for f, k in keys.items()}
         if not PLAIN and 'sync' in c:
-            # Ana videonun n. karesi bu videoda x = (a·n/fps_A + b)·fps_B anına düşer; çoğu zaman iki karenin arasıdır.
-            # En yakın kareyi almak (keys) yarım kareye kadar kaydırır (hızlı bilekte santimetreler) ve a < 1 iken iki ana
-            # karenin aynı kareye düşmesi birini gözlemsiz bırakır; burada iki komşu kare arası doğrusal örneklenir
-            # (selfcal.py zamanı kestirirken de böyle örnekler).
-            fr = json.load(open(d / 'vision2d.json'))['frames']; fa, fb = fps_of(DIRS[0]), fps_of(d)
-            v2 = {}
-            for n in range(len(json.load(open(DIRS[0] / 'vision2d.json'))['frames'])):
+            # Ana videonun (selfcal'deki views[0]) n. karesi bu videoda x = (a·n/fps_A + b)·fps_B anına düşer;
+            # çoğu zaman iki karenin arasıdır. En yakın kareyi almak (keys) yarım kareye kadar kaydırır ve a < 1 iken
+            # iki ana karenin aynı kareye düşmesi birini gözlemsiz bırakır; burada iki komşu kare arası doğrusal örneklenir.
+            if REF_FRAMES is None:
+                sys.exit(f'KUKLA tri HATA: selfcal ana kamerası ({REF_DIR}) okunamıyor')
+            fa, fb = REF_FPS, fps_of(d); asp_d = h_img / w_img
+            v2 = {}; ord_d = []
+            for n in range(len(REF_FRAMES)):
                 x = (c['sync']['a'] * n / fa + c['sync']['b']) * fb; i0 = int(np.floor(x + 1e-6)); w = min(max(x - i0, 0.0), 1.0)
                 if i0 < -1 or i0 >= len(fr): continue
+                if d == DIRS[0]:
+                    fn = REF_FRAMES[n]['file'] if d.resolve() == REF_DIR.resolve() else fr[int(np.clip(round(x), 0, len(fr) - 1))]['file']
+                    ord_d.append((n, fn))
                 j0 = fr[i0].get('joints', {}) if i0 >= 0 else {}; j1 = fr[i0 + 1].get('joints', {}) if i0 + 1 < len(fr) else {}
                 # İki komşu karede Apple'ın sol/sağ etiketi farklıysa (eklemler kendi adlarına değil karşı adlarına yakın)
                 # araları karıştırılmaz: karışım iki uzvun ortasına düşer, hiçbir etikete uymaz. En yakın kare alınır.
                 both = [j for j in JOINTS if j in j0 and j in j1 and mirror(j) in j1]
-                gap = lambda a, b: float(np.hypot(*(np.array(j0[a]['img']) - np.array(j1[b]['img']))))
+                gap = lambda a, b: float(np.hypot(j0[a]['img'][0] - j1[b]['img'][0], (j0[a]['img'][1] - j1[b]['img'][1]) * asp_d))
                 if both and sum(gap(j, mirror(j)) for j in both) < sum(gap(j, j) for j in both): w = float(round(w))
                 out = {}
                 for j in set(j0) | set(j1):
@@ -73,18 +132,27 @@ for d in DIRS:
                     elif j in j0 and w < 0.25: out[j] = j0[j]
                     elif j in j1 and w > 0.75: out[j] = j1[j]
                 if out: v2[n] = {'joints': out}
+            if d == DIRS[0]: order = ord_d
+        elif d == DIRS[0]:
+            order = sorted((k, f) for f, k in keys.items())
     else:
         t = json.load(open(d / 'truth.json'))
         if (d / 'camera.json').exists():
-            P = np.array(json.load(open(d / 'camera.json'))['P'])
+            P = np.array(json.load(open(d / 'camera.json'))['P'], dtype=float)
+            # DLT matrisi işaret/ölçek belirsiz olabilir: kameranın önündeki noktalar için z > 0 ve ||P[2,:3]|| = 1
+            pts_t = np.array([fr_['joints'][j] for fr_ in t['frames'] for j in JOINTS if j in fr_['joints']])
+            if len(pts_t):
+                sgn = 1.0 if np.median(pts_t @ P[2, :3] + P[2, 3]) >= 0 else -1.0
+                P = P * (sgn / max(np.linalg.norm(P[2, :3]), 1e-12))
         else:
             k = t['lens_mm'] / t['sensor_mm']
-            K = np.array([[k, 0, 0.5], [0, k, 0.5], [0, 0, 1]])
+            ku, kv = k * max(1.0, h_img / w_img), k * max(1.0, w_img / h_img)
+            K = np.array([[ku, 0, 0.5], [0, kv, 0.5], [0, 0, 1]])
             P = K @ np.diag([1, 1, -1]) @ np.linalg.inv(np.array(t['camera_world']))[:3, :]   # Blender kamerası -z'ye bakar
-        keys = {fr['file']: fr.get('truth_frame', i) for i, fr in enumerate(t['frames'])}
+        keys = {fr_['file']: fr_.get('truth_frame', i) for i, fr_ in enumerate(t['frames'])}
         v2 = {k: byfile.get(f, {}) for f, k in keys.items()}
-    views.append((P, v2))
-    if d == DIRS[0]: order = sorted((k, f) for f, k in keys.items())   # çıktı kareleri: ilk kameranın kareleri
+        if d == DIRS[0]: order = sorted((k, f) for f, k in keys.items())   # çıktı kareleri: ilk kameranın kareleri
+    views.append((P, v2, h_img / w_img))
 if (DIRS[0] / 'truth.json').exists(): shutil.copy(DIRS[0] / 'truth.json', OUT / 'truth.json')   # yalnız ölçüm için
 
 def triangulate(obs):
@@ -109,12 +177,13 @@ def record(file, X):
 
 W_CONT = 0.02      # izdüşüm hatası (görüntü birimi) karşısında süreklilik (metre) ağırlığı
 W_FLIP = 0.002     # kamera başına etiket çevirme cezası (görüntü birimi, 960 px'te ~2 px)
+V_MISS = 0.08      # iki kamerada eşleşemeyen eklem cezası (görüntü birimi): ters etiket eşleşmeleri bozarak 0 maliyet kazanmasın
 if PLAIN:
     frames, used, swaps = [], [], 0
     last = {}
     for key, file in order:
-        if not all(key in v2 for _, v2 in views): continue
-        seen = [v2[key].get('joints', {}) for _, v2 in views]
+        if not all(key in v2 for _, v2, _ in views): continue
+        seen = [v2[key].get('joints', {}) for _, v2, _ in views]
         best = None
         # ilk kameranın etiketi esas: bütün kameraları birlikte çevirmek izdüşümü değiştirmez, yalnız sol ve sağın adını
         # takas eder; süreklilik bir kez o duruma düşeni orada tutuyordu (bıçaklı Blender çiftinde 79 kamera-kare)
@@ -122,12 +191,14 @@ if PLAIN:
             J, err = {}, 0.0
             for j in JOINTS:
                 obs = [(P, sj[mirror(j) if fl else j]['img'], sj[mirror(j) if fl else j]['conf'])
-                       for (P, _), sj, fl in zip(views, seen, flips) if (mirror(j) if fl else j) in sj]
+                       for (P, _, _), sj, fl in zip(views, seen, flips) if (mirror(j) if fl else j) in sj]
                 if len(obs) >= 2:
                     J[j] = triangulate(obs); err += sum(reproj(P, J[j], uv) for P, uv, _ in obs) / len(obs)
+                else:
+                    err += V_MISS
             err += W_FLIP * sum(flips)                           # Apple'ın etiketi varsayılan olarak doğru
             if last:                                             # süreklilik: aynalı birleşim önceki kareden uzak düşer
-                err += W_CONT * sum(np.linalg.norm(J[j] - last[j]) for j in J if j in last)
+                err += W_CONT * sum(np.linalg.norm(J[j] - last[j]) if j in J else 0.25 for j in last)
             if best is None or err < best[0]: best = (err, J, flips)
         swaps += sum(best[2])
         J = best[1]
@@ -153,25 +224,20 @@ BONES = [(0, 1), (1, 2), (3, 4), (4, 5), (6, 7), (7, 8), (9, 10), (10, 11), (0, 
 SYM = [0, 1, 0, 1, 2, 3, 2, 3, 4, 5]    # sol ve sağ eşi aynı boyda
 MIR = [JOINTS.index(mirror(j)) for j in JOINTS]
 
-def png_wh(p):
-    b = open(p, 'rb').read(24); return (int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')) if b[1:4] == b'PNG' else (1, 1)
 keys = [k for k, _ in order]; nk, nc = len(keys), len(views)
-U = np.full((nc, nk, 12, 2), np.nan); C = np.zeros((nc, nk, 12)); ASP = []
-for c, ((P, v2), d) in enumerate(zip(views, DIRS)):
-    first = next(iter(sorted((d / 'frames').glob('*.png'))), None); w, h = png_wh(first) if first else (1, 1); ASP.append(h / w)
-    if first is None and (d / 'frames').exists() and any((d / 'frames').iterdir()):   # en-boy oranı bilinmeden y hatası yanlış tartılır
-        sys.exit(f'KUKLA tri HATA: {d}/frames içinde PNG yok; görüntünün en-boy oranı okunamıyor (kareler PNG olmalı: video.py decode)')
+U = np.full((nc, nk, 12, 2), np.nan); C = np.zeros((nc, nk, 12)); ASP = [asp for _, _, asp in views]
+for c, (P, v2, _) in enumerate(views):
     for i, k in enumerate(keys):
         for q, j in enumerate(JOINTS):
             p = v2.get(k, {}).get('joints', {}).get(j)
             if p and p['conf'] > 0: U[c, i, q] = p['img']; C[c, i, q] = p['conf']
-PS = [P for P, _ in views]
+PS = [P for P, _, _ in views]
 seen2 = (~np.isnan(U[..., 0])).any(axis=2).sum(axis=0) >= 2          # en az iki kameranın insan gördüğü kareler
 if not seen2.any(): sys.exit('KUKLA tri HATA: hiçbir karede iki kamera birden insan görmüyor')
 i0, i1 = np.flatnonzero(seen2)[[0, -1]]                             # uçlardaki tek kameralı kareler atılır
 U, C, keys, order = U[:, i0:i1 + 1], C[:, i0:i1 + 1], keys[i0:i1 + 1], order[i0:i1 + 1]; nk = len(keys)
 if nk < 3: sys.exit(f'KUKLA tri HATA: iki kameranın birlikte gördüğü aralık {nk} kare; en az 3 kare gerekir')
-DT = 1.0 / fps_of(DIRS[0])
+DT = 1.0 / (REF_FPS if (CAMS and REF_FPS is not None) else fps_of(DIRS[0]))
 
 def dlt(uv, w, cams):
     A = []
@@ -190,7 +256,8 @@ for i in range(nk):
     for s, st in enumerate(states):
         for q in range(12):
             cams = [c for c in range(nc) if not np.isnan(U[c, i, MIR[q] if st[c] else q, 0])]
-            if len(cams) < 2: continue
+            if len(cams) < 2:
+                cost[i, s] += V_MISS; continue
             uv = [U[c, i, MIR[q] if st[c] else q] for c in cams]
             X = dlt(uv, [C[c, i, MIR[q] if st[c] else q] for c in cams], cams); pos[i, s, q] = X
             cost[i, s] += np.mean([res2(c, X, u) for c, u in zip(cams, uv)])
@@ -198,7 +265,8 @@ for i in range(nk):
 Dv = cost[0].copy(); back = np.zeros((nk, len(states)), int)
 for i in range(1, nk):
     step = np.linalg.norm(pos[i][None] - pos[i - 1][:, None], axis=-1)       # (önceki durum, şimdiki durum, eklem)
-    tot = Dv[:, None] + V_CONT * np.nansum(np.minimum(step, V_CAP), axis=-1); back[i] = tot.argmin(0); Dv = tot.min(0) + cost[i]
+    step_pen = np.where(np.isnan(step), 0.25 * V_CAP, np.minimum(step, V_CAP))
+    tot = Dv[:, None] + V_CONT * step_pen.sum(axis=-1); back[i] = tot.argmin(0); Dv = tot.min(0) + cost[i]
 s = int(Dv.argmin()); path = [s]
 for i in range(nk - 1, 0, -1): s = back[i, s]; path.append(s)
 path = path[::-1]; swaps = 0
@@ -207,7 +275,15 @@ for i in range(nk):
         if states[path[i]][c]: U[c, i] = U[c, i, MIR]; C[c, i] = C[c, i, MIR]; swaps += 1
 
 # 2. sağlam, zamanda düzgün üçgenleme --------------------------------------------------------------------------------
-ext = [np.nanmedian(np.maximum(np.nanmax(U[c, ..., 0], 1) - np.nanmin(U[c, ..., 0], 1), (np.nanmax(U[c, ..., 1], 1) - np.nanmin(U[c, ..., 1], 1)) * ASP[c])) for c in range(nc)]
+ext = []
+for c in range(nc):
+    ok_c = ~np.isnan(U[c, ..., 0])
+    vals = []
+    for i in range(nk):
+        if ok_c[i].sum() >= 2:
+            ux = U[c, i, ok_c[i], 0]; uy = U[c, i, ok_c[i], 1]
+            vals.append(max(ux.max() - ux.min(), (uy.max() - uy.min()) * ASP[c]))
+    ext.append(float(np.median(vals)) if vals and np.median(vals) > 1e-6 else 1.0)
 S_PX = [S_REL * e for e in ext]                                             # kamera başına gözlem gürültüsü
 X0 = np.full((nk, 12, 3), np.nan); idx = np.arange(nk)
 for i in range(nk):
@@ -249,11 +325,13 @@ for _ in range(SWEEPS):
     for q in range(12):
         rows, rhs = [], []
         for (a, b), l in zip(BONES, L):
-            if q not in (a, b): continue
-            o = b if q == a else a; dh = X[:, q] - X[:, o]; dh = dh / np.linalg.norm(dh, axis=1, keepdims=True)
+            if q not in (a, b) or l <= 1e-6: continue
+            o = b if q == a else a; dh = X[:, q] - X[:, o]; dn = np.linalg.norm(dh, axis=1, keepdims=True)
             for t in range(nk):                               # |X_q − X_o| = l, şimdiki yön etrafında doğrusallaştırılmış
-                r = np.zeros(3 * nk); r[3 * t:3 * t + 3] = dh[t] / (S_BONE * l); rows.append(r); rhs.append((l + dh[t] @ X[t, o]) / (S_BONE * l))
-        X[:, q], WR[q] = solve_joint(q, X[:, q], extra=(np.array(rows), np.array(rhs)), iters=4)
+                if dn[t, 0] <= 1e-6: continue
+                d_unit = dh[t] / dn[t, 0]
+                r = np.zeros(3 * nk); r[3 * t:3 * t + 3] = d_unit / (S_BONE * l); rows.append(r); rhs.append((l + d_unit @ X[t, o]) / (S_BONE * l))
+        if rows: X[:, q], WR[q] = solve_joint(q, X[:, q], extra=(np.array(rows), np.array(rhs)), iters=4)
 has = ~np.isnan(U[..., 0]).transpose(2, 0, 1)                                # (eklem, kamera, kare)
 lone = int(((has & (WR > 0.5)).sum(1) < 2).sum())                            # güvenilir gözlemi ikiden az olan eklem-kare
 Lf = np.stack([np.linalg.norm(X[:, a] - X[:, b], axis=1) for a, b in BONES], 1)

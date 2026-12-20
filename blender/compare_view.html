@@ -43,8 +43,12 @@ canvas { width:100%; height:auto; display:block; border:1px solid var(--line); b
   </div>
 </div>
 <script>
-const DATA = __DATA__;
-const LABELS = __LABELS__;
+let DATA = null, LABELS = {};
+try { DATA = __DATA__; LABELS = __LABELS__; } catch (e) {}
+if (!DATA || !Object.keys(DATA).length) {
+  document.querySelector('.wrap').innerHTML = '<p style="color:var(--muted)">Bu dosya şablondur. Görüntülenebilir HTML üretmek için <code>blender/build_compare_view.py</code> betiğini çalıştırın.</p>';
+  throw new Error('compare_view.html şablonu doğrudan açıldı (veri yok)');
+}
 const BONES = [[0,1],[1,2],[3,4],[4,5],[6,7],[7,8],[9,10],[10,11],[0,3],[6,9]];
 const cv = document.getElementById('c'), cx = cv.getContext('2d');
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -70,8 +74,11 @@ function draw() {
     const hip = mid(P[6], P[9]), sh = mid(P[0], P[3]);
     const segs = BONES.map(([a,b]) => [P[a], P[b]]).concat([[hip, sh]]);
     for (const [a,b] of segs) { const A = pr(a), B = pr(b); cx.beginPath(); cx.moveTo(...A); cx.lineTo(...B); cx.stroke(); }
-    const up = sub(sh, hip), n = Math.hypot(...up), head = [sh[0]+up[0]/n*0.22, sh[1]+up[1]/n*0.22, sh[2]+up[2]/n*0.22];
-    const Hd = pr(head); cx.beginPath(); cx.arc(Hd[0], Hd[1], 0.1*sc, 0, 2*Math.PI); cx.stroke();
+    const up = sub(sh, hip), n = Math.hypot(...up);
+    if (n > 1e-6) {
+      const head = [sh[0]+up[0]/n*0.22, sh[1]+up[1]/n*0.22, sh[2]+up[2]/n*0.22];
+      const Hd = pr(head); cx.beginPath(); cx.arc(Hd[0], Hd[1], 0.1*sc, 0, 2*Math.PI); cx.stroke();
+    }
   }
   const G = pts(DATA[clip].g, f), A = pts(DATA[clip].a, f), L = pts(DATA[clip].l, f);
   fig(G, css('--truth'), 14);

@@ -35,8 +35,11 @@ for d in map(Path, sys.argv[2:]):
     truth = json.load(open(d / 'truth.json'))
     v2 = {f['file']: f for f in json.load(open(d / 'vision2d.json'))['frames']}
     inv = np.linalg.inv(np.array(truth['camera_world'])); k = truth['lens_mm'] / truth['sensor_mm']
+    w_img, h_img = float(truth.get('res', 960)), float(truth.get('res_y', truth.get('res', 960)))
+    asp = h_img / w_img
+    ku, kv = k * max(1.0, asp), k * max(1.0, 1.0 / asp)
     def cam(p): return (inv @ np.r_[p, 1])[:3]
-    def proj(c): return np.array([0.5 + k * c[0] / -c[2], 0.5 + k * c[1] / -c[2]])
+    def proj(c): return np.array([0.5 + ku * c[0] / -c[2], 0.5 + kv * c[1] / -c[2]])
     for fr in truth['frames']:
         J2 = v2.get(fr['file'], {}).get('joints', {})
         for b in TREE:
@@ -45,8 +48,9 @@ for d in map(Path, sys.argv[2:]):
             A, C = cam(tj(fr['joints'], b[0])), cam(tj(fr['joints'], b[1]))
             bone = C - A
             if abs(bone[2]) / np.linalg.norm(bone) > np.sin(np.radians(20)): continue   # derinliğe çok eğik
-            expected = np.linalg.norm(proj(C) - proj(A))
-            if expected > 1e-4: R[b].append(np.linalg.norm(c2 - a2) / expected)
+            dp = proj(C) - proj(A); dm = c2 - a2
+            expected = float(np.hypot(dp[0], dp[1] * asp))
+            if expected > 1e-4: R[b].append(float(np.hypot(dm[0], dm[1] * asp)) / expected)
 calib = {f'{p}-{c}': float(np.median(r)) if r else 1.0 for (p, c), r in R.items()}
 json.dump(calib, open(OUT, 'w'), indent=1)
 for (p, c), r in R.items():

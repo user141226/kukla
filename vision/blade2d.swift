@@ -16,9 +16,16 @@ guard args.count >= 4 else {
     FileHandle.standardError.write("kullanım: blade2d <kare klasörü> <çıktı.json> <ad:ton> ...\n".data(using: .utf8)!)
     exit(1)
 }
-let colors: [(String, Double)] = args[3...].map { let p = $0.split(separator: ":"); return (String(p[0]), Double(p[1])!) }
+let colors: [(String, Double)] = args[3...].map {
+    let p = $0.split(separator: ":", maxSplits: 1)
+    guard p.count == 2, let hue = Double(p[1]) else {
+        FileHandle.standardError.write("geçersiz renk tanımı (ad:ton bekleniyor): \($0)\n".data(using: .utf8)!)
+        exit(1)
+    }
+    return (String(p[0]), hue)
+}
 let HUE_TOL = 22.0, MIN_S = 0.45, MIN_V = 0.2
-let files = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: args[1]), includingPropertiesForKeys: nil)
+let files = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: args[1]).resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
     .filter { ["png", "jpg", "jpeg"].contains($0.pathExtension.lowercased()) }
     .sorted { $0.lastPathComponent < $1.lastPathComponent }
 
@@ -26,10 +33,10 @@ func hueDiff(_ a: Double, _ b: Double) -> Double { let d = abs(a - b).truncating
 
 var frames: [[String: Any]] = []
 var seen = [Int](repeating: 0, count: colors.count)
-for f in files {
+for f in files { autoreleasepool {
     var rec: [String: Any] = ["file": f.lastPathComponent]
     guard let src = CGImageSourceCreateWithURL(f as CFURL, nil), let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
-        frames.append(rec); continue
+        frames.append(rec); return
     }
     let w = img.width, h = img.height
     var buf = [UInt8](repeating: 0, count: w * h * 4)
@@ -75,9 +82,9 @@ for f in files {
         var sxx = 0.0, sxy = 0.0, syy = 0.0
         for p in pix { let dx = Double(p % w) + 0.5 - mx, dy = Double(p / w) + 0.5 - my; sxx += dx * dx; sxy += dx * dy; syy += dy * dy }
         sxx /= n; sxy /= n; syy /= n
-        let tr = sxx + syy, det = sxx * syy - sxy * sxy
-        let l1 = tr / 2 + sqrt(max(tr * tr / 4 - det, 0)), l2 = max(tr - l1, 0)
-        var ax = sxy, ay = l1 - sxx
+        let tr = sxx + syy, diff = (sxx - syy) / 2, rad = sqrt(diff * diff + sxy * sxy)
+        let l1 = tr / 2 + rad, l2 = max(tr / 2 - rad, 0)
+        var ax = sxx >= syy ? (l1 - syy) : sxy, ay = sxx >= syy ? sxy : (l1 - sxx)
         if abs(ax) + abs(ay) < 1e-9 { (ax, ay) = sxx >= syy ? (1, 0) : (0, 1) }
         let norm = sqrt(ax * ax + ay * ay); ax /= norm; ay /= norm
         let t = pix.map { (Double($0 % w) + 0.5 - mx) * ax + (Double($0 / w) + 0.5 - my) * ay }.sorted()
@@ -89,7 +96,7 @@ for f in files {
     }
     rec["blades"] = out
     frames.append(rec)
-}
+} }
 try JSONSerialization.data(withJSONObject: ["frames": frames], options: [.sortedKeys])
     .write(to: URL(fileURLWithPath: args[2]))
 print("KUKLA blade2d: " + colors.enumerated().map { "\($0.element.0) \(seen[$0.offset])/\(files.count)" }.joined(separator: ", ") + " kare → \(args[2])")
