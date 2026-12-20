@@ -13,6 +13,8 @@ Ayrıca gerçekten: bilek yok sayılsa (bıçak ön kola kilitli, en iyi sabit a
 import sys, json, math
 import numpy as np
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cam_util import dir_wh, focal_wh
 
 A = sys.argv[1:]
 def opt(k):
@@ -28,27 +30,6 @@ def fps_of(d):
     if (d / 'fps.txt').exists(): return float(open(d / 'fps.txt').read())
     if (d / 'truth.json').exists(): return float(json.load(open(d / 'truth.json')).get('fps', 30))
     return 30.0
-def img_wh(d):
-    fdir = d / 'frames'
-    if not fdir.exists(): return (960, 960)
-    imgs = sorted(p for p in fdir.iterdir() if p.suffix.lower() in ('.png', '.jpg', '.jpeg'))
-    if not imgs: return (960, 960)
-    with open(imgs[0], 'rb') as f:
-        h = f.read(24)
-        if h[:8] == b'\x89PNG\r\n\x1a\n': return int.from_bytes(h[16:20], 'big'), int.from_bytes(h[20:24], 'big')
-        if h[:2] == b'\xff\xd8':
-            f.seek(2)
-            while True:
-                b = f.read(1)
-                while b == b'\xff': b = f.read(1)
-                if not b: break
-                m = b[0]
-                if m in (0xd8, 0xd9) or 0xd0 <= m <= 0xd7 or m == 0x01: continue
-                ln = int.from_bytes(f.read(2), 'big')
-                if m in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
-                    seg = f.read(5); return int.from_bytes(seg[3:5], 'big'), int.from_bytes(seg[1:3], 'big')
-                f.seek(ln - 2, 1)
-    return (960, 960)
 
 def match_view(vlist, d):
     dr = d.resolve()
@@ -73,7 +54,7 @@ REF_FPS = fps_of(REF_DIR) if REF_DIR and REF_N is not None else None
 views = []
 for d in DIRS:
     t = json.load(open(d / 'truth.json')) if (d / 'truth.json').exists() else None
-    w_img, h_img = img_wh(d); asp = h_img / w_img
+    w_img, h_img = dir_wh(d); asp = h_img / w_img
     bl_frames = json.load(open(d / 'blade2d.json'))['frames']
     bl = {f['file']: f.get('blades', {}) for f in bl_frames}
     body_frames = json.load(open(d / 'vision2d.json'))['frames']
@@ -95,8 +76,7 @@ for d in DIRS:
             jmap = {k: body.get(f, {}) for f, k in keys.items()}
             fmap = {k: f for f, k in keys.items()}
     else:
-        k = t['lens_mm'] / t['sensor_mm']
-        ku, kv = k * max(1.0, asp), k * max(1.0, 1.0 / asp)
+        _, ku, kv, _ = focal_wh(t['lens_mm'], t['sensor_mm'], w_img, h_img)
         K = np.array([[ku, 0, 0.5], [0, kv, 0.5], [0, 0, 1]])
         P = K @ np.diag([1, 1, -1]) @ np.linalg.inv(np.array(t['camera_world']))[:3, :]
         keys = {fr['file']: j for j, fr in enumerate(t['frames'])}

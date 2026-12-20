@@ -11,39 +11,28 @@ Gerçeği kullandığı için üst sınırdır; gerçek kullanımda kamera iki g
 import json, sys
 import numpy as np
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cam_util import img_wh
 
 DIR = Path(sys.argv[1])
 JOINTS = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow', 'rightWrist',
           'leftHip', 'leftKnee', 'leftAnkle', 'rightHip', 'rightKnee', 'rightAnkle']
 truth = json.load(open(DIR / 'truth.json'))
 v2 = {f['file']: f for f in json.load(open(DIR / 'vision2d.json'))['frames']}
-def img_wh(path):
-    with open(path, 'rb') as f:
-        h = f.read(24)
-        if h[:8] == b'\x89PNG\r\n\x1a\n':
-            return int.from_bytes(h[16:20], 'big'), int.from_bytes(h[20:24], 'big')
-        if h[:2] == b'\xff\xd8':
-            f.seek(2)
-            while True:
-                b = f.read(1)
-                while b == b'\xff': b = f.read(1)
-                if not b: break
-                m = b[0]
-                if m in (0xd8, 0xd9) or 0xd0 <= m <= 0xd7 or m == 0x01: continue
-                ln = int.from_bytes(f.read(2), 'big')
-                if m in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
-                    seg = f.read(5)
-                    return int.from_bytes(seg[3:5], 'big'), int.from_bytes(seg[1:3], 'big')
-                f.seek(ln - 2, 1)
-    return int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960)))
-res, res_h = img_wh(DIR / 'frames' / truth['frames'][0]['file'])
+if not truth['frames']:
+    print(f'KUKLA kamera HATA: {DIR}/truth.json içinde eşleşen kare yok', file=sys.stderr)
+    sys.exit(2)
+wh = img_wh(DIR / 'frames' / truth['frames'][0]['file'])
+res, res_h = wh if wh is not None else (int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960))))
 asp = res_h / res
 X, x = [], []
 for fr in truth['frames']:
     J = v2.get(fr['file'], {}).get('joints', {})
     for j in JOINTS:
         if j in J: X.append(fr['joints'][j]); x.append(J[j]['img'])
-if len(X) < 6: sys.exit(f'KUKLA kamera HATA: DLT için yeterli nokta yok ({len(X)} < 6)')
+if len(X) < 6:
+    print(f'KUKLA kamera HATA: DLT için yeterli nokta yok ({len(X)} < 6)', file=sys.stderr)
+    sys.exit(2)
 X, x = np.array(X), np.array(x)
 
 def norm_T(P):

@@ -20,6 +20,8 @@ triangulate.py --cams bu dosyayı kullanır.
 import json, sys
 import numpy as np
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cam_util import img_wh
 
 OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
 DIRS = [Path(d) for d in sys.argv[2:]]
@@ -32,30 +34,12 @@ B_GRID = np.arange(-0.6, 0.6001, 1 / 30) # kayma, saniye
 S_REP, S_BONE = 0.01, 0.05               # varsayılan gürültü: izdüşüm (görüntü genişliği oranı), kemik boyu (oran)
 LEG_M = 0.85
 
-def img_wh(p):
-    """PNG veya JPEG görüntünün genişlik ve yüksekliğini okur."""
-    with open(p, 'rb') as f:
-        h = f.read(24)
-        if h[:8] == b'\x89PNG\r\n\x1a\n':
-            return int.from_bytes(h[16:20], 'big'), int.from_bytes(h[20:24], 'big')
-        if h[:2] == b'\xff\xd8':
-            f.seek(2)
-            while True:
-                b = f.read(1)
-                while b == b'\xff': b = f.read(1)
-                if not b: break
-                m = b[0]
-                if m in (0xd8, 0xd9) or 0xd0 <= m <= 0xd7 or m == 0x01: continue
-                ln = int.from_bytes(f.read(2), 'big')
-                if m in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
-                    seg = f.read(5)
-                    return int.from_bytes(seg[3:5], 'big'), int.from_bytes(seg[1:3], 'big')
-                f.seek(ln - 2, 1)
-    sys.exit(f'KUKLA selfcal HATA: {p} PNG veya JPEG değil; görüntü boyutu okunamıyor')
 def load(d):
     fr = json.load(open(d / 'vision2d.json'))['frames']
     if not fr: sys.exit(f'KUKLA selfcal HATA: {d}/vision2d.json içinde kare yok')
-    W, H = img_wh(d / 'frames' / fr[0]['file'])
+    wh = img_wh(d / 'frames' / fr[0]['file'])
+    if wh is None: sys.exit(f'KUKLA selfcal HATA: {d}/frames/{fr[0]["file"]} PNG veya JPEG değil; görüntü boyutu okunamıyor')
+    W, H = wh
     X = np.full((len(fr), len(JOINTS), 3), np.nan)   # x, y (genişlik birimi, merkez 0, y aşağı), güven
     for i, f in enumerate(fr):
         for k, j in enumerate(JOINTS):

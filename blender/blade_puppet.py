@@ -66,11 +66,15 @@ for fc in fcurves(act):
 for pb in char.pose.bones:
     if pb.name in pup.pose.bones:
         c = pb.constraints.new('COPY_TRANSFORMS'); c.target = pup; c.subtarget = pb.name
-files = [f['file'] for f in json.load(open(PUP / 'kukla.json'))['frames']]
+kframes = json.load(open(PUP / 'kukla.json'))['frames']
+files = [f['file'] for f in kframes]
 def frame_num(name, fallback):
     m = re.search(r'(\d+)$', Path(name).stem)
     return int(m.group(1)) if m else fallback
-T = np.array([(frame_num(f, i + 1) - 1) / FPS for i, f in enumerate(files)])
+if kframes and all('time_s' in f for f in kframes):
+    T = np.array([float(f['time_s']) for f in kframes])
+else:
+    T = np.array([(frame_num(f, i + 1) - 1) / FPS for i, f in enumerate(files)])
 truth = {f['file']: f for f in json.load(open(DIR / 'truth.json'))['frames']}
 PJ, TJ, PB, TB = [], [], {n: [] for n in SIDE}, {n: [] for n in SIDE}
 used = []

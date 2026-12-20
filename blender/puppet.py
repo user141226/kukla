@@ -88,12 +88,19 @@ def frame_num(name, fallback):
     return int(m.group(1)) if m else fallback
 PTS_DOC = json.load(open(PTS)); frames = PTS_DOC['frames']
 FILES = [f['file'] for f in frames]
-T_RAW = np.array([(frame_num(f, i + 1) - 1) / FPS for i, f in enumerate(FILES)])
+SRC_FPS = float(PTS_DOC.get('fps', FPS))
+# Referans time_s / frame_index varsa dosya adından bağımsız kullan (farklı FPS'li kameralarda sıra değişince çakışmasın)
+if frames and all('time_s' in f for f in frames):
+    T_RAW = np.array([float(f['time_s']) for f in frames])
+elif frames and all('frame_index' in f for f in frames):
+    T_RAW = np.array([int(f['frame_index']) / SRC_FPS for f in frames])
+else:
+    T_RAW = np.array([(frame_num(f, i + 1) - 1) / FPS for i, f in enumerate(FILES)])
 T0 = float(T_RAW[0])
 T = T_RAW - T0                                              # klip 0. saniyeden başlar (kırpılan baştaki kareler donuk kalmasın)
 P = np.array([[np.array(f['joints'][j]['pos'][12:15]) for j in NAMES] for f in frames])   # (kare, eklem, 3)
 if SIGMA > 0:   # Gauss zaman süzgeci; eksik karelere dayanıklı (ağırlık zamana göre)
-    W = np.exp(-0.5 * ((T[:, None] - T[None]) * FPS / SIGMA) ** 2); W /= W.sum(1, keepdims=True)
+    W = np.exp(-0.5 * ((T[:, None] - T[None]) * SRC_FPS / SIGMA) ** 2); W /= W.sum(1, keepdims=True)
     P = np.einsum('ik,kjc->ijc', W, P)
 J = {n: P[:, i] for i, n in enumerate(NAMES)}
 mid = lambda a, b: (J[a] + J[b]) / 2
@@ -430,8 +437,10 @@ for i in range(len(T)):
     joints = {}
     for j, x in wj.items():
         m = np.eye(4); m[:3, 3] = x; joints[j] = {'pos': m.T.flatten().tolist()}
-    out_frames.append({'file': FILES[i], 'cameraOrigin': np.eye(4).flatten().tolist(), 'joints': joints})
-json.dump({'frames': out_frames}, open(OUT / 'kukla.json', 'w'))
+    rec_out = {'file': FILES[i], 'time_s': float(T_RAW[i]), 'cameraOrigin': np.eye(4).flatten().tolist(), 'joints': joints}
+    if 'frame_index' in frames[i]: rec_out['frame_index'] = int(frames[i]['frame_index'])
+    out_frames.append(rec_out)
+json.dump({'frames': out_frames, 'fps': SRC_FPS}, open(OUT / 'kukla.json', 'w'))
 # doğrulama: Blender'ın anahtarlardan kurduğu poz, hesaplanan pozla aynı mı (eklem konumu farkı, cm). Anahtarlarda
 # fark 0 olmalı; aradaki tam karelerde (dışa aktarma bunları örnekler) iki komşu anahtarın doğrusal ortasından sapma
 # küçük olmalı (fazladan anahtar ya da taşma yok).
@@ -493,7 +502,7 @@ for f in range(1, sc.frame_end + 1):
 json.dump(pose_out, open(OUT / 'kukla_pose.json', 'w'))
 for extra in ('truth.json',):                               # gerçek varsa yalnız ölçüm için yanına kopyalanır
     if (PTS.parent / extra).exists() and PTS.parent.resolve() != OUT.resolve(): shutil.copy(PTS.parent / extra, OUT / extra)
-(OUT / 'fps.txt').write_text(f'{FPS:g}\n')
+(OUT / 'fps.txt').write_text(f'{SRC_FPS:g}\n')
 # 3. dışa aktarma ---------------------------------------------------------------------------------------------------
 act = arm.animation_data.action; act.name = 'Kukla'
 bpy.ops.object.select_all(action='DESELECT'); arm.select_set(True); bpy.context.view_layer.objects.active = arm
@@ -502,7 +511,7 @@ bpy.ops.export_scene.fbx(filepath=str(OUT / 'kukla.fbx'), use_selection=True, ob
                          bake_anim_force_startend_keying=True, bake_anim_step=1, bake_anim_simplify_factor=0,
                          apply_scale_options='FBX_SCALE_NONE', apply_unit_scale=True, armature_nodetype='NULL',
                          primary_bone_axis='Y', secondary_bone_axis='X', path_mode='STRIP')
-json.dump({'points': str(PTS), 'fps': FPS, 'start_time_s': T0, 'sigma': SIGMA, 'rig_calib': arg('--rig-calib'), 'scale': float(scale), 'frames': len(T),
+json.dump({'points': str(PTS), 'fps': SRC_FPS, 'start_time_s': T0, 'sigma': SIGMA, 'rig_calib': arg('--rig-calib'), 'scale': float(scale), 'frames': len(T),
            'up_camera': up.tolist(), 'up_source': UP_SRC, 'end_frame': sc.frame_end,
            'foot_lock': locked if FOOT_LOCK else None, 'thrust': thrust}, open(OUT / 'puppet.json', 'w'), indent=1)
 print(f"KUKLA puppet: {len(T)} kare → {OUT / 'kukla.fbx'} (30 fps, {sc.frame_end} kare), ölçek {scale:.3f}")

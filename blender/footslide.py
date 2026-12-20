@@ -24,11 +24,12 @@ elif HAS_TRUTH: fps = float(truth.get('fps', 30))
 elif (DIR / 'puppet.json').exists(): fps = float(json.load(open(DIR / 'puppet.json'))['fps'])   # kukla.json kaynak videonun hızındadır
 else: sys.exit(f'KUKLA ayak kayması: {DIR} içinde fps bilinmiyor (fps.txt, truth.json ya da puppet.json yok)')
 
-files, G, S = [], [], []
+files, times, G, S = [], [], [], []
 for fr in truth['frames']:
     s = src.get(fr['file'])
     if not s: continue
     files.append(fr['file'])
+    times.append(s.get('time_s'))
     G.append([fr['joints'][j] for j in ('leftAnkle', 'rightAnkle')])
     S.append([s['joints'][j]['pos'][12:15] for j in ('leftAnkle', 'rightAnkle')])
 if len(files) < 2: sys.exit(f'KUKLA ayak kayması HATA: {DIR} içinde en az 2 kare gerekir ({len(files)})')
@@ -36,7 +37,10 @@ G, S = np.array(G), np.array(S)                      # (kare, ayak, 3)
 def frame_num(name, fallback):
     m = re.search(r'(\d+)$', Path(name).stem)
     return int(m.group(1)) if m else fallback
-t = np.array([(frame_num(f, i + 1) - 1) / fps for i, f in enumerate(files)])
+if all(x is not None for x in times):
+    t = np.array(times, dtype=float)
+else:
+    t = np.array([(frame_num(f, i + 1) - 1) / fps for i, f in enumerate(files)])
 
 def contact(X):
     h = X[:, :, 2] - X[:, :, 2].min(0)

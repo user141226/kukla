@@ -7,16 +7,16 @@ vision2d.json varsa (vision/pose2d, Apple'ın ayrı 2D modeli) onu da aynı öl�
 import json, sys
 import numpy as np
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cam_util import dir_wh, focal_wh
 
 DIR = Path(sys.argv[1])
 LIMBS = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow', 'rightWrist',
          'leftHip', 'leftKnee', 'leftAnkle', 'rightHip', 'rightKnee', 'rightAnkle']
 truth = json.load(open(DIR / 'truth.json'))
 inv = np.linalg.inv(np.array(truth['camera_world']))
-k = truth['lens_mm'] / truth['sensor_mm']
-w_img, h_img = float(truth.get('res', 960)), float(truth.get('res_y', truth.get('res', 960)))
-asp = h_img / w_img
-ku, kv = k * max(1.0, asp), k * max(1.0, 1.0 / asp)
+w_img, h_img = dir_wh(DIR, fallback=(int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960)))))
+_, ku, kv, asp = focal_wh(truth['lens_mm'], truth['sensor_mm'], w_img, h_img)
 
 def project(p):   # Blender kamerası -Z'ye bakar, x sağ, y yukarı; çıktı 0..1, sol alt köşe 0,0
     c = inv @ np.r_[p, 1]

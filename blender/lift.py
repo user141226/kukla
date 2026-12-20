@@ -21,6 +21,8 @@ Eksen: x sağ, y yukarı, z kameraya doğru (metre).
 import json, sys
 import numpy as np
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cam_util import dir_wh, focal_wh
 
 DIR = Path(sys.argv[1])
 ARGS = sys.argv[2:]
@@ -40,30 +42,10 @@ truth = json.load(open(DIR / 'truth.json'))
 v2 = {f['file']: f for f in json.load(open(DIR / 'vision2d.json'))['frames']}
 v3 = {f['file']: f for f in json.load(open(DIR / 'vision.json'))['frames']}
 files = [fr['file'] for fr in truth['frames']]
-FOCAL = float(ARGS[ARGS.index('--focal') + 1]) if '--focal' in ARGS else truth['lens_mm'] / truth['sensor_mm']
 T = len(files)
-def img_wh(d):
-    fdir = d / 'frames'
-    if not fdir.exists(): return (int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960))))
-    imgs = sorted(p for p in fdir.iterdir() if p.suffix.lower() in ('.png', '.jpg', '.jpeg'))
-    if not imgs: return (int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960))))
-    with open(imgs[0], 'rb') as f:
-        h = f.read(24)
-        if h[:8] == b'\x89PNG\r\n\x1a\n': return int.from_bytes(h[16:20], 'big'), int.from_bytes(h[20:24], 'big')
-        if h[:2] == b'\xff\xd8':
-            f.seek(2)
-            while True:
-                b = f.read(1)
-                while b == b'\xff': b = f.read(1)
-                if not b: break
-                m = b[0]
-                if m in (0xd8, 0xd9) or 0xd0 <= m <= 0xd7 or m == 0x01: continue
-                ln = int.from_bytes(f.read(2), 'big')
-                if m in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
-                    seg = f.read(5); return int.from_bytes(seg[3:5], 'big'), int.from_bytes(seg[1:3], 'big')
-                f.seek(ln - 2, 1)
-    return (int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960))))
-W_IMG, H_IMG = img_wh(DIR); ASP = H_IMG / W_IMG
+W_IMG, H_IMG = dir_wh(DIR, fallback=(int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960)))))
+F_W, _, _, ASP = focal_wh(truth['lens_mm'], truth['sensor_mm'], W_IMG, H_IMG)
+FOCAL = float(ARGS[ARGS.index('--focal') + 1]) if '--focal' in ARGS else F_W
 
 # ---------------------------------------------------------------- kemik boyları (iskeletten)
 def truth_joint(J, n):
@@ -111,7 +93,8 @@ def vision3d(t):
     if 'joints' not in f: return None
     turn = np.array(f['cameraOrigin']).reshape(4, 4).T[:3, :3]
     J = {j: turn @ np.array(f['joints'][j]['pos'][12:15]) for j in f['joints']}
-    J['neck'] = (J['leftShoulder'] + J['rightShoulder']) / 2
+    if 'leftShoulder' in J and 'rightShoulder' in J:
+        J['neck'] = (J['leftShoulder'] + J['rightShoulder']) / 2
     return J
 V3 = [vision3d(t) for t in range(T)]
 
@@ -120,16 +103,20 @@ dx2, dx3 = [], []
 for t in range(T):
     if V3[t] is None: continue
     for p, c in TREE:
-        dx2.append(P2w[t, IX[c]] - P2w[t, IX[p]]); dx3.append(V3[t][c] - V3[t][p])
-dx2, dx3 = np.array(dx2), np.array(dx3)
-C = np.array([[np.corrcoef(dx2[:, a], dx3[:, b])[0, 1] for b in range(3)] for a in range(2)])
-ax_x = int(np.argmax(np.abs(C[0])))
-ax_y = max((b for b in range(3) if b != ax_x), key=lambda b: abs(C[1, b]))
-ax_z = 3 - ax_x - ax_y
-sx, sy = np.sign(C[0, ax_x]), np.sign(C[1, ax_y])
-sz = np.sign(np.linalg.det(np.array([np.eye(3)[ax_x] * sx, np.eye(3)[ax_y] * sy, np.eye(3)[ax_z]]))) # sağ el kuralı
+        if p in V3[t] and c in V3[t]:
+            dx2.append(P2w[t, IX[c]] - P2w[t, IX[p]]); dx3.append(V3[t][c] - V3[t][p])
+if len(dx2) >= 2:
+    dx2, dx3 = np.array(dx2), np.array(dx3)
+    C = np.array([[np.corrcoef(dx2[:, a], dx3[:, b])[0, 1] for b in range(3)] for a in range(2)])
+    ax_x = int(np.argmax(np.abs(C[0])))
+    ax_y = max((b for b in range(3) if b != ax_x), key=lambda b: abs(C[1, b]))
+    ax_z = 3 - ax_x - ax_y
+    sx, sy = np.sign(C[0, ax_x]), np.sign(C[1, ax_y])
+    sz = np.sign(np.linalg.det(np.array([np.eye(3)[ax_x] * sx, np.eye(3)[ax_y] * sy, np.eye(3)[ax_z]]))) # sağ el kuralı
+else:
+    C = np.eye(2, 3); ax_x, ax_y, ax_z = 0, 1, 2; sx, sy, sz = 1.0, 1.0, 1.0
 def apple_dz(t, p, c):   # Apple 3D'ye göre çocuk ebeveynden ne kadar kameraya yakın (+)
-    if V3[t] is None: return 0.0
+    if V3[t] is None or p not in V3[t] or c not in V3[t]: return 0.0
     return sz * (V3[t][c] - V3[t][p])[ax_z]
 
 W_PRIOR, W_SWITCH = 1.0, 4.0

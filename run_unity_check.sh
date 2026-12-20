@@ -32,10 +32,11 @@ for d in "$@"; do cp "$d/kukla.fbx" "$A/$(basename "$d").fbx"; done
 { grep "\[KuklaVerify\]" work/unity_mirror/verify.log || true; } | sort -u
 for d in "$@"; do
   n=$(basename "$d")
-  "$BLENDER" -b --factory-startup -P blender/unity_ref.py -- "$d/kukla.fbx" "$M/KuklaVerify/${n}_blender.json" 2>&1 | awk '/KUKLA|Error|Traceback/'
+  "$BLENDER" -b --factory-startup --python-exit-code 1 -P blender/unity_ref.py -- "$d/kukla.fbx" "$M/KuklaVerify/${n}_blender.json" 2>&1 | awk '/KUKLA|Error|Traceback/'
+  [ -f "$M/KuklaVerify/${n}_blender.json" ] || { echo "KUKLA unity HATA: unity_ref çıktı üretmedi ($n)" >&2; exit 1; }
   W=$("$BPY" -c "import json,sys; t=json.load(open(sys.argv[1])).get('thrust'); print('--window %d,%d' % tuple(t['frames']) if t else '')" "$d/puppet.json" 2>/dev/null || true)
   for v in gomulu kilic; do "$BPY" blender/unity_compare.py "$M/KuklaVerify/${n}_blender.json" "$M/KuklaVerify/${n}_$v.json" ${=W}; done
   for view in yan oyun; do
-    "$BLENDER" -b --factory-startup -P blender/video.py -- encode "$M/KuklaVerify/${n}_${view}_kareler" "$M/KuklaVerify/${n}_$view.mp4" --fps 30 2>&1 | awk '/KUKLA|Error|Traceback/'
+    "$BLENDER" -b --factory-startup --python-exit-code 1 -P blender/video.py -- encode "$M/KuklaVerify/${n}_${view}_kareler" "$M/KuklaVerify/${n}_$view.mp4" --fps 30 2>&1 | awk '/KUKLA|Error|Traceback/'
   done
 done
