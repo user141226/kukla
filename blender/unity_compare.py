@@ -39,7 +39,7 @@ E = np.linalg.norm(Up - Bp, axis=2) * 100
 def line(T, D):
     seg = T[a:b + 1]; c = seg.mean(0); ax = np.linalg.svd(seg - c)[2][0]; ax = ax if ax @ (seg[-1] - seg[0]) > 0 else -ax
     dev = np.linalg.norm((seg - c) - np.outer((seg - c) @ ax, ax), axis=1) * 100
-    return np.sqrt((dev ** 2).mean()), dev.max(), np.degrees(np.arccos(np.clip(D[a:b + 1] @ ax, -1, 1))).mean(), np.degrees(np.arcsin(ax[2])), np.degrees(np.arctan2(ax[0], ax[1]))
+    return np.sqrt((dev ** 2).mean()), dev.max(), np.degrees(np.arccos(np.clip(D[a:b + 1] @ ax, -1, 1))).mean(), np.degrees(np.arcsin(np.clip(ax[2], -1, 1))), np.degrees(np.arctan2(ax[0], ax[1]))
 def yaw(P): d = P[:, ix['RightUpperLeg']] - P[:, ix['LeftUpperLeg']]; return np.degrees(np.unwrap(np.arctan2(d[:, 1], d[:, 0])))
 def slide(P):
     out = []
@@ -47,11 +47,13 @@ def slide(P):
         X = P[:, ix[k]]; h = X[:, 2] - X[:, 2].min(); v = np.zeros(n); v[1:-1] = np.linalg.norm(X[2:, :2] - X[:-2, :2], axis=1) * 15; v[0], v[-1] = v[1], v[-2]
         c = (h < 0.04) & (v < 0.4); both = c[1:] & c[:-1]; out += list(np.linalg.norm(X[1:, :2] - X[:-1, :2], axis=1)[both] * 3000)
     return np.mean(out) if out else float('nan'), len(out)
-jump = lambda T: max((np.linalg.norm(np.diff(T, axis=0), axis=1)[[i for i in range(n - 1) if not (a - 1 <= i <= b)]] * 100).max(), 0)
+out_idx = [i for i in range(n - 1) if not (a <= i < b)]
+jump = lambda T: float((np.linalg.norm(np.diff(T, axis=0), axis=1)[out_idx] * 100).max()) if out_idx else 0.0
 br, bm, ba, bel, byw = line(Bt, bd); ur, um, ua, uel, uyw = line(Ut, ud)
 hb, hu = Bp[:, ix['Hips']], Up[:, ix['Hips']]; yb, yu = yaw(Bp), yaw(Up)
+max_f, max_j = np.unravel_index(int(E.argmax()), E.shape)
 print(f"KUKLA unity: {U['clip']} ({U['variant']}), {n} kare (Blender {len(B['frames'])}, Unity {len(U['frames'])}); vuruş penceresi kare {a + 1}–{b + 1}; oyunun kılıcı elden uca {L:.2f} m")
-print(f"  eklem konumu farkı: ort {E.mean():.1f} cm, en çok {E.max():.1f} cm ({NAMES[int(E.max(0).argmax())]}, kare {int(E.max(1).argmax()) + 1}); kalça {E[:, ix['Hips']].mean():.1f} / {E[:, ix['Hips']].max():.1f}, sağ el {E[:, ix['RightHand']].mean():.1f} / {E[:, ix['RightHand']].max():.1f}, ayaklar {E[:, [ix['LeftFoot'], ix['RightFoot']]].mean():.1f} / {E[:, [ix['LeftFoot'], ix['RightFoot']]].max():.1f}")
+print(f"  eklem konumu farkı: ort {E.mean():.1f} cm, en çok {E.max():.1f} cm ({NAMES[int(max_j)]}, kare {int(max_f) + 1}); kalça {E[:, ix['Hips']].mean():.1f} / {E[:, ix['Hips']].max():.1f}, sağ el {E[:, ix['RightHand']].mean():.1f} / {E[:, ix['RightHand']].max():.1f}, ayaklar {E[:, [ix['LeftFoot'], ix['RightFoot']]].mean():.1f} / {E[:, [ix['LeftFoot'], ix['RightFoot']]].max():.1f}")
 print(f"  kalça ileri yolu en çok: Blender {(hb[:, 1] - hb[0, 1]).max() * 100:.0f} cm, Unity {(hu[:, 1] - hu[0, 1]).max() * 100:.0f} cm; kalça dönüşü aralığı: Blender {yb.max() - yb.min():.0f}°, Unity {yu.max() - yu.min():.0f}°")
 print(f"  uzanmada uç (kare {b + 1}): yükseklik Blender {Bt[b, 2]:.3f} m, Unity {Ut[b, 2]:.3f} m (fark {abs(Bt[b, 2] - Ut[b, 2]) * 100:.1f} cm); ileri Blender {Bt[b, 1] - hb[0, 1]:.2f} m, Unity {Ut[b, 1] - hu[0, 1]:.2f} m; uçlar arası {np.linalg.norm(Bt[b] - Ut[b]) * 100:.1f} cm")
 print(f"  uç hattan sapma rms / en çok: Blender {br:.1f} / {bm:.1f} cm, Unity {ur:.1f} / {um:.1f} cm; bıçak–hat açısı: Blender {ba:.1f}°, Unity {ua:.1f}°; hattın yönü (yükseliş, sağa sapma): Blender {bel:.0f}°, {byw:.0f}°; Unity {uel:.0f}°, {uyw:.0f}°")

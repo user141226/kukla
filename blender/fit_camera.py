@@ -11,20 +11,28 @@ Gerçeği kullandığı için üst sınırdır; gerçek kullanımda kamera iki g
 import json, sys
 import numpy as np
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cam_util import img_wh
 
 DIR = Path(sys.argv[1])
 JOINTS = ['leftShoulder', 'leftElbow', 'leftWrist', 'rightShoulder', 'rightElbow', 'rightWrist',
           'leftHip', 'leftKnee', 'leftAnkle', 'rightHip', 'rightKnee', 'rightAnkle']
 truth = json.load(open(DIR / 'truth.json'))
 v2 = {f['file']: f for f in json.load(open(DIR / 'vision2d.json'))['frames']}
-def png_width(path):   # PNG başlığı: genişlik 16. bayttan itibaren 4 bayt
-    return int.from_bytes(open(path, 'rb').read(24)[16:20], 'big')
-res = png_width(DIR / 'frames' / truth['frames'][0]['file'])
+if not truth['frames']:
+    print(f'KUKLA kamera HATA: {DIR}/truth.json içinde eşleşen kare yok', file=sys.stderr)
+    sys.exit(2)
+wh = img_wh(DIR / 'frames' / truth['frames'][0]['file'])
+res, res_h = wh if wh is not None else (int(truth.get('res', 960)), int(truth.get('res_y', truth.get('res', 960))))
+asp = res_h / res
 X, x = [], []
 for fr in truth['frames']:
     J = v2.get(fr['file'], {}).get('joints', {})
     for j in JOINTS:
         if j in J: X.append(fr['joints'][j]); x.append(J[j]['img'])
+if len(X) < 6:
+    print(f'KUKLA kamera HATA: DLT için yeterli nokta yok ({len(X)} < 6)', file=sys.stderr)
+    sys.exit(2)
 X, x = np.array(X), np.array(x)
 
 def norm_T(P):
@@ -42,15 +50,21 @@ def dlt(X, x):
     return np.linalg.inv(Tx) @ P @ TX
 def reproj(P, X, x):
     q = (P @ np.c_[X, np.ones(len(X))].T).T
-    return np.linalg.norm(q[:, :2] / q[:, 2:3] - x, axis=1)
+    d = q[:, :2] / q[:, 2:3] - x
+    return np.hypot(d[:, 0], d[:, 1] * asp)
 
 keep = np.ones(len(X), bool)
 for _ in range(3):                                   # uç değerleri (sol/sağ karışması vb.) at, yeniden kur
+    if int(keep.sum()) < 6: break
     P = dlt(X[keep], x[keep]); e = reproj(P, X, x)
     keep = e < max(3 * np.median(e), 0.01)
+# P'nin işaretini (kameranın önündeki noktalar için z > 0) ve ölçeğini (||P[2, :3]|| = 1) sabitle
+q = (P @ np.c_[X[keep], np.ones(int(keep.sum()))].T).T
+sgn = 1.0 if np.median(q[:, 2]) >= 0 else -1.0
+P = P * (sgn / max(np.linalg.norm(P[2, :3]), 1e-12))
 e = reproj(P, X, x) * res
 out = {'P': P.tolist(), 'median_px': float(np.median(e)), 'mean_px': float(e.mean()),
-       'inlier_frac': float(keep.mean()), 'res': res, 'points': int(len(X))}
+       'inlier_frac': float(keep.mean()), 'res': res, 'res_h': res_h, 'points': int(len(X))}
 json.dump(out, open(DIR / 'camera.json', 'w'), indent=1)
 print(f"KUKLA kamera: izdüşüm hatası medyan {out['median_px']:.1f} px, ortalama {out['mean_px']:.1f} px "
       f"({res} px), iç nokta %{100 * out['inlier_frac']:.0f}, {len(X)} nokta")

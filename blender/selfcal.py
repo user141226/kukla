@@ -20,6 +20,8 @@ triangulate.py --cams bu dosyayı kullanır.
 import json, sys
 import numpy as np
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cam_util import img_wh
 
 OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
 DIRS = [Path(d) for d in sys.argv[2:]]
@@ -32,11 +34,12 @@ B_GRID = np.arange(-0.6, 0.6001, 1 / 30) # kayma, saniye
 S_REP, S_BONE = 0.01, 0.05               # varsayılan gürültü: izdüşüm (görüntü genişliği oranı), kemik boyu (oran)
 LEG_M = 0.85
 
-def png_wh(p):
-    b = open(p, 'rb').read(24); return int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
 def load(d):
     fr = json.load(open(d / 'vision2d.json'))['frames']
-    W, H = png_wh(d / 'frames' / fr[0]['file'])
+    if not fr: sys.exit(f'KUKLA selfcal HATA: {d}/vision2d.json içinde kare yok')
+    wh = img_wh(d / 'frames' / fr[0]['file'])
+    if wh is None: sys.exit(f'KUKLA selfcal HATA: {d}/frames/{fr[0]["file"]} PNG veya JPEG değil; görüntü boyutu okunamıyor')
+    W, H = wh
     X = np.full((len(fr), len(JOINTS), 3), np.nan)   # x, y (genişlik birimi, merkez 0, y aşağı), güven
     for i, f in enumerate(fr):
         for k, j in enumerate(JOINTS):
@@ -49,29 +52,39 @@ A = V[0]; TA = np.arange(len(A['X'])) / A['fps']
 # 1. zaman eşlemesi -------------------------------------------------------------------------------------------------
 def sample(v, t):
     """Bir videonun 2D noktaları t anlarında (komşu iki kare arası doğrusal)."""
-    B = v['X']; x = t * v['fps']; i0 = np.floor(x).astype(int); w = (x - i0)[:, None, None]
-    ok = (i0 >= 0) & (i0 + 1 < len(B)); i0 = np.clip(i0, 0, len(B) - 2)
-    out = B[i0] * (1 - w) + B[i0 + 1] * w
+    B = v['X']; n = len(B)
+    if n == 0: return np.full((len(t), B.shape[1], B.shape[2]), np.nan)
+    x = t * v['fps']; i0 = np.floor(x).astype(int); w = x - i0
+    on_last = (i0 == n - 1) & (w < 1e-6)
+    i0 = np.where(on_last, max(0, n - 2), i0)
+    w = np.where(on_last, 1.0 if n > 1 else 0.0, w)
+    ok = (i0 >= 0) & (i0 + (1 if n > 1 else 0) < n)
+    i0c = np.clip(i0, 0, max(0, n - 2)); i1c = np.clip(i0c + 1, 0, n - 1)
+    w3 = w[:, None, None]; b0, b1 = B[i0c], B[i1c]
+    # Tam karede (w ≈ 0 veya 1) 0 * NaN = NaN nedeniyle geçerli komşu silinmesin
+    out = np.where(w3 < 1e-9, b0, np.where(w3 > 1 - 1e-9, b1, b0 * (1 - w3) + b1 * w3))
     out[~ok] = np.nan
     return out
 def norm_T(x):
-    c = x.mean(0); s = np.sqrt(2) / np.linalg.norm(x - c, axis=1).mean()
+    c = x.mean(0); d = np.linalg.norm(x - c, axis=1).mean()
+    s = np.sqrt(2) / max(d, 1e-9)
     return np.array([[s, 0, -s * c[0]], [0, s, -s * c[1]], [0, 0, 1]])
 def fit_F(x1, x2, w):
     T1, T2 = norm_T(x1), norm_T(x2)
     p = (T1 @ np.c_[x1, np.ones(len(x1))].T).T; q = (T2 @ np.c_[x2, np.ones(len(x2))].T).T
-    F = np.linalg.svd(np.einsum('ni,nj->nij', q, p).reshape(-1, 9) * w[:, None])[2][-1].reshape(3, 3)
+    F = np.linalg.svd(np.einsum('ni,nj->nij', q, p).reshape(-1, 9) * np.sqrt(w)[:, None])[2][-1].reshape(3, 3)
     U, S, Vt = np.linalg.svd(F)
     return T2.T @ U @ np.diag([S[0], S[1], 0]) @ Vt @ T1
 def sampson(F, x1, x2):
     p = np.c_[x1, np.ones(len(x1))]; q = np.c_[x2, np.ones(len(x2))]
     Fp = p @ F.T; Fq = q @ F
-    return np.abs((q * Fp).sum(1)) / np.sqrt(Fp[:, 0] ** 2 + Fp[:, 1] ** 2 + Fq[:, 0] ** 2 + Fq[:, 1] ** 2)
+    denom = np.sqrt(Fp[:, 0] ** 2 + Fp[:, 1] ** 2 + Fq[:, 0] ** 2 + Fq[:, 1] ** 2)
+    return np.abs((q * Fp).sum(1)) / np.maximum(denom, 1e-12)
 def epipolar(v, a, b):
     """Sağlam F (Cauchy ağırlıklı yinelemeli 8 nokta; sol/sağ karışması uç değer olarak düşer) ve medyan hata."""
     Bs = sample(v, a * TA + b); X = A['X']
     ok = ~np.isnan(X[..., 0]) & ~np.isnan(Bs[..., 0])
-    if ok.any(axis=1).mean() < 0.7: return np.inf, None
+    if ok.any(axis=1).mean() < 0.7 or int(ok.sum()) < 8: return np.inf, None
     x1, x2 = X[..., :2][ok], Bs[..., :2][ok]
     w = np.sqrt(X[..., 2][ok] * Bs[..., 2][ok]); wr = w
     for _ in range(6):
@@ -80,7 +93,9 @@ def epipolar(v, a, b):
     return float(np.median(e)), F
 def sync(v):
     grid = lambda As, Bs: min((epipolar(v, a, b)[0], a, b) for a in As for b in Bs)
-    _, a0, b0 = grid(A_GRID, B_GRID)
+    e0, a0, b0 = grid(A_GRID, B_GRID)
+    if not np.isfinite(e0):
+        sys.exit('KUKLA selfcal HATA: videolar arasında yeterli ortak kare bulunamadı (zaman kayması ±0,6 s dışında olabilir)')
     err, a, b = grid(a0 + np.arange(-0.02, 0.0201, 0.005), b0 + np.arange(-1 / 30, 1 / 30 + 1e-9, 1 / 120))
     return float(a), float(b), err, epipolar(v, a, b)[1]
 
@@ -93,6 +108,12 @@ def rodrigues(r):
 def log_rot(R):
     th = np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))
     if th < 1e-9: return np.zeros(3)
+    if th > np.pi - 1e-6:
+        d = np.maximum(np.diag(R) + 1.0, 0.0) / 2
+        k = int(np.argmax(d)); v = np.zeros(3); v[k] = np.sqrt(d[k])
+        for j in range(3):
+            if j != k: v[j] = R[j, k] / (2 * v[k])
+        return th * v / np.linalg.norm(v)
     return th / (2 * np.sin(th)) * np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
 def sph(u, v): return np.array([np.cos(v) * np.sin(u), np.sin(v), np.cos(v) * np.cos(u)])
 def cauchy(r): return np.log1p(r ** 2)
@@ -104,8 +125,13 @@ class Problem:
         use = vis.sum(0) >= 2
         self.x = [np.nan_to_num(o[..., :2][use]) for o in obs]   # görünmeyen nokta 0 (ağırlığı 0)
         self.vis = vis[:, use]                                    # (video, nokta)
-        full = use.all(axis=1)                                    # bütün eklemleri üçgenlenebilen kareler
-        self.fidx = np.flatnonzero(full[:, None].repeat(12, 1)[use]); self.nfull = int(full.sum())
+        # Kemik bazında görünürlük: tek bir eklem her karede eksik kalsa bile diğer kemikler ölçülür (nfull == 0 çökmez)
+        idx = np.full(use.shape, -1, int); idx[use] = np.arange(int(use.sum()))
+        self.bi = [(idx[m, a], idx[m, b]) for a, b in BONES for m in [use[:, a] & use[:, b]]]
+        if not any(len(ia) for ia, _ in self.bi):
+            sys.exit('KUKLA selfcal HATA: en az iki kamerada ortak görünen hiçbir kemik yok')
+        self.leg_both = idx[use[:, 6] & use[:, 7] & use[:, 8] & use[:, 9] & use[:, 10] & use[:, 11]][:, [6, 7, 8, 9, 10, 11]]
+        self.leg_one = [idx[use[:, a] & use[:, b] & use[:, c]][:, [a, b, c]] for a, b, c in ((6, 7, 8), (9, 10, 11))]
     def solve(self, fs, Rs, ts):
         Ps = [np.c_[R, t] for R, t in zip(Rs, ts)]
         rows = []
@@ -120,17 +146,27 @@ class Problem:
             behind |= v & (Xc[:, 2] <= 0)
         return X, errs, behind.mean()
     def bones(self, X):
-        J = X[self.fidx].reshape(self.nfull, 12, 3)
-        L = np.stack([np.linalg.norm(J[:, i] - J[:, j], axis=1) for i, j in BONES], 1)
-        g = np.array([np.median(L[:, [k for k in range(10) if PAIR[k] == p]]) for p in PAIR])
-        return L, L / g - 1                               # boy ve grup medyanından sapma (sabitlik + sol/sağ eşitlik)
+        Ls = [np.linalg.norm(X[ia] - X[ib], axis=1) for ia, ib in self.bi]
+        g = {}
+        for p in set(PAIR):
+            vals = [Ls[k] for k in range(len(BONES)) if PAIR[k] == p and len(Ls[k])]
+            if vals: g[p] = float(np.median(np.concatenate(vals)))
+        r = np.concatenate([Ls[k] / g[PAIR[k]] - 1 for k in range(len(BONES)) if len(Ls[k]) and g.get(PAIR[k], 0) > 1e-9])
+        return Ls, r                                      # boylar ve grup medyanından sapma (sabitlik + sol/sağ eşitlik)
     def cost(self, fs, Rs, ts):
         X, errs, behind = self.solve(fs, Rs, ts)
         _, r = self.bones(X)
-        return np.mean([cauchy(e / S_REP).mean() for e in errs]) + cauchy(r / S_BONE).mean() + 10 * behind
+        return np.mean([cauchy(e / S_REP).mean() for e in errs if len(e)]) + cauchy(r / S_BONE).mean() + 10 * behind
     def leg_scale(self, X):
-        L, _ = self.bones(X)
-        return LEG_M / np.median((L[:, 4] + L[:, 5] + L[:, 6] + L[:, 7]) / 2)
+        if len(self.leg_both):
+            q = self.leg_both
+            L = (np.linalg.norm(X[q[:, 0]] - X[q[:, 1]], axis=1) + np.linalg.norm(X[q[:, 1]] - X[q[:, 2]], axis=1)
+                 + np.linalg.norm(X[q[:, 3]] - X[q[:, 4]], axis=1) + np.linalg.norm(X[q[:, 4]] - X[q[:, 5]], axis=1)) / 2
+            return LEG_M / float(np.median(L))
+        vals = [np.linalg.norm(X[q[:, 0]] - X[q[:, 1]], axis=1) + np.linalg.norm(X[q[:, 1]] - X[q[:, 2]], axis=1)
+                for q in self.leg_one if len(q)]
+        if vals: return LEG_M / float(np.median(np.concatenate(vals)))
+        return 1.0
 
 def nelder_mead(f, x0, step, iters):
     n = len(x0); S = [x0] + [x0 + step * np.eye(n)[i] for i in range(n)]; F = [f(x) for x in S]

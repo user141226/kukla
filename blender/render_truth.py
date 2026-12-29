@@ -113,10 +113,10 @@ def place(d):
     cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
     bpy.context.view_layer.update()
 d = 3.0
-while True:
+while d < 100.0:
     place(d)
     uv = [world_to_camera_view(sc, cam, p) for p in pts]
-    if all(0.07 < v.x < 0.93 and 0.07 < v.y < 0.93 for v in uv): break
+    if all(v.z > 0 and 0.07 < v.x < 0.93 and 0.07 < v.y < 0.93 for v in uv): break
     d += 0.1
 
 # ---------------------------------------------------------------- ışık, zemin, çizim

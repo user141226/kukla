@@ -32,22 +32,29 @@ truth = json.load(open(DIR / 'truth.json'))
 vision = {f['file']: f for f in json.load(open(DIR / f'{SRC}.json'))['frames']}
 
 G, V, names = [], [], []
+skipped_partial = 0
 for fr in truth['frames']:
     v = vision.get(fr['file'])
     if not v or 'joints' not in v: continue
+    vj = v['joints']
+    if 'root' not in vj or any(j not in vj for j in LIMBS):
+        skipped_partial += 1; continue
     root = np.array(fr['joints']['root'])
     G.append([np.array(fr['joints'][j]) - root for j in LIMBS])
     turn = np.array(v['cameraOrigin']).reshape(4, 4).T[:3, :3]
-    vp = {j: turn @ np.array(v['joints'][j]['pos'][12:15]) for j in v['joints']}
+    vp = {j: turn @ np.array(vj[j]['pos'][12:15]) for j in vj}
     V.append([vp[j] - vp['root'] for j in LIMBS])
     names.append(fr['file'])
+if not G:
+    print(f'KUKLA compare HATA: {DIR} içinde eşleşen kare yok (truth.json ↔ {SRC}.json)', file=sys.stderr)
+    sys.exit(2)
 G, V = np.array(G), np.array(V)   # (kare, eklem, 3), köke göre, metre
 
 def smooth(X, sigma):
     """Gauss zaman süzgeci; kenarlar yansıtılır."""
-    if sigma <= 0: return X
+    if sigma <= 0 or len(X) < 2: return X
     r = int(3 * sigma); k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2); k /= k.sum()
-    P = np.concatenate([X[r:0:-1], X, X[-2:-r - 2:-1]])
+    P = np.pad(X, ((r, r),) + ((0, 0),) * (X.ndim - 1), mode='reflect') if len(X) > r else np.pad(X, ((r, r),) + ((0, 0),) * (X.ndim - 1), mode='edge')
     return np.stack([sum(k[i] * P[i + t] for i in range(2 * r + 1)) for t in range(len(X))])
 V = smooth(V, SIGMA)
 
@@ -70,6 +77,7 @@ ANG = np.array([np.degrees(np.arccos(np.clip((unit(A[:, IX[b]] - A[:, IX[a]]) * 
                 for _, a, b in BONES]).T    # (kare, kemik) derece
 
 def jitter(X):   # ivme: ardışık iki kare farkının farkı, cm
+    if len(X) < 3: return np.zeros(X.shape[1])
     return np.linalg.norm(X[2:] - 2 * X[1:-1] + X[:-2], axis=2).mean(axis=0) * 100
 
 jv, jg = jitter(A), jitter(G)
@@ -100,11 +108,14 @@ def ang(a, g): return np.degrees(np.arccos(np.clip((unit(a) * unit(g)).sum(-1), 
 sp = lambda X: (X[:, IX['leftShoulder']] + X[:, IX['rightShoulder']] - X[:, IX['leftHip']] - X[:, IX['rightHip']]) / 2
 RAW = np.array([ang(V[:, IX[b]] - V[:, IX[a]], G[:, IX[b]] - G[:, IX[a]]) for _, a, b in BONES]).T
 json.dump({'mean': float(ANG.mean()), 'median': float(np.median(ANG)), 'max': float(ANG.max()), 'frames': len(G),
+           'skipped_partial': skipped_partial, 'files': names,
            'bones': {n: [float(ANG[:, k].mean()), float(np.median(ANG[:, k]))] for k, (n, _, _) in enumerate(BONES)},
            'spine': [float(ang(sp(A), sp(G)).mean()), float(np.median(ang(sp(A), sp(G))))],
            'align_rot_deg': float(np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1)))),
            'noalign_mean': float(RAW.mean()), 'noalign_median': float(np.median(RAW)),
            'pos_cm': float(E.mean() * 100)}, open(DIR / f'report{tag}.json', 'w'), indent=1)
+json.dump(names, open(DIR / f'files{tag}.json', 'w'))
 np.save(DIR / f'ang{tag}.npy', ANG)
 np.save(DIR / f'aligned{tag}.npy', A)
+np.save(DIR / f'truth{tag}.npy', G)
 np.save(DIR / 'truth.npy', G)

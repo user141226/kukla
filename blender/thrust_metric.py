@@ -45,15 +45,21 @@ def measure(path):
         a = b = int(np.argmax(np.gradient(ext)))
         while a > 0 and ext[a - 1] < ext[a]: a -= 1
         while b < len(ext) - 1 and ext[b + 1] > ext[b]: b += 1
+    if a < 0 or b >= len(R) or b - a < 1:
+        sys.exit(f"KUKLA saplama ölçüm HATA: geçersiz/çok kısa pencere ({a + 1}–{b + 1} / {len(R)})")
     seg = tip[a:b + 1]; c = seg.mean(0); ax = np.linalg.svd(seg - c)[2][0]; ax = ax if ax @ (seg[-1] - seg[0]) > 0 else -ax
     dev = np.linalg.norm((seg - c) - np.outer((seg - c) @ ax, ax), axis=1) * 100
     ang = np.degrees(np.arccos(np.clip(d[a:b + 1] @ ax, -1, 1))); step = np.linalg.norm(np.diff(seg, axis=0), axis=1)
-    hs = hand[a:b + 1]; hdir = unit(hs[-1] - hs[0]); hdir_h = unit(hdir * [1, 1, 0])   # elin gidiş yönü (yatayda): klibin "ileri"si
+    hs = hand[a:b + 1]; hdiff = hs[-1] - hs[0]; hlen = float(np.linalg.norm(hdiff))
+    if hlen < 1e-6: sys.exit(f"KUKLA saplama ölçüm HATA: pencere içinde el yer değiştirmiyor ({path})")
+    hdir = hdiff / hlen
+    hh = hdir * np.array([1.0, 1.0, 0.0]); hhn = float(np.linalg.norm(hh))
+    hdir_h = hh / hhn if hhn > 1e-6 else np.array([0.0, -1.0, 0.0])   # elin gidiş yönü (yatayda): dikeyde -Y yedek
     r = {'clip': Path(path).name, 'frames': len(R), 'fps': fps, 'window': [a + 1, b + 1],
          'tip_dev_rms_cm': float(np.sqrt((dev ** 2).mean())), 'tip_dev_max_cm': float(dev.max()),
          'blade_vs_line_deg': [float(ang.mean()), float(ang.max())], 'tip_path_m': float(step.sum()),
-         'tip_peak_ms': float(step.max() * fps), 'hand_travel_m': float(np.linalg.norm(hs[-1] - hs[0])),
-         'hand_elev_deg': float(np.degrees(np.arcsin(hdir[2]))),
+         'tip_peak_ms': float(step.max() * fps), 'hand_travel_m': hlen,
+         'hand_elev_deg': float(np.degrees(np.arcsin(np.clip(hdir[2], -1, 1)))),
          'hips_forward_cm': float((hips[b] - hips[a]) @ hdir_h * 100),
          'tip_reach_m': [float((tip[b] - hips[b]) @ hdir_h), float(tip[b][2])]}
     print(f"KUKLA saplama ölçüm (klip) {r['clip']}: pencere kare {a + 1}–{b + 1} / {len(R)}; uç hattan sapma rms {r['tip_dev_rms_cm']:.1f} cm, en çok "

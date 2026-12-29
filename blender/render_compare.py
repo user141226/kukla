@@ -100,11 +100,11 @@ cam.data.lens = 35
 sc.render.resolution_x, sc.render.resolution_y = RW, RH
 direction = fa * math.cos(AZIM) + ra * math.sin(AZIM)
 d = 3.0
-while True:
+while d < 100.0:
     cam.location = mid + direction * d + Vector((0, 0, 0.4))
     cam.rotation_euler = (mid - cam.location).to_track_quat('-Z', 'Y').to_euler()
     bpy.context.view_layer.update()
-    if all(0.04 < v.x < 0.96 and 0.05 < v.y < 0.95 for v in (world_to_camera_view(sc, cam, p) for p in pts)): break
+    if all(v.z > 0 and 0.04 < v.x < 0.96 and 0.05 < v.y < 0.95 for v in (world_to_camera_view(sc, cam, p) for p in pts)): break
     d += 0.1
 
 def tint(arm, rgb):
